@@ -15,6 +15,7 @@
 <title>Health OS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="workout.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
@@ -287,7 +288,7 @@ th:first-child,td:first-child{text-align:left}
 <header class="top"><div class="in">
   <div class="brand"><img class="mark" src="icons/mark.svg" alt="">Health OS</div>
   <span class="synced" id="synced"></span>
-  <nav class="nav" id="nav" style="margin-left:8px"><a href="#report">Report</a><a href="#vitals">Vitals</a><a href="#healthspan">Healthspan</a><a href="#training">Training</a><a href="#charts">Trends</a></nav>
+  <nav class="nav" id="nav" style="margin-left:8px"><a href="#workout">Workout</a><a href="#report">Report</a><a href="#vitals">Vitals</a><a href="#healthspan">Healthspan</a><a href="#training">Training</a><a href="#charts">Trends</a></nav>
   <span class="spacer"></span>
   <div class="seg" id="range">
     <button data-d="7">7d</button><button data-d="30" class="on">30d</button><button data-d="90">90d</button><button data-d="180">6mo</button><button data-d="365">1y</button><button data-d="0">All</button>
@@ -321,6 +322,8 @@ th:first-child,td:first-child{text-align:left}
       <div class="card tile"><div class="lbl">Sleep last night</div><div class="v" id="tSleep">–</div><span class="chip" id="dSleep"></span><svg class="spark" id="sSleep"></svg></div>
       <div class="card tile"><div class="lbl">Day strain</div><div class="v" id="tStrain">–</div><span class="chip" id="dStrain"></span><svg class="spark" id="sStrain"></svg></div>
     </div>
+    <div class="card wk-banner hidden" id="wkBanner"></div>
+    <section class="card story" id="workout"><div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div></section>
 
     <section class="card story report" id="report">
       <div class="head"><h2>Analyst report</h2><span class="sub" id="reportScope"></span></div>
@@ -374,7 +377,7 @@ th:first-child,td:first-child{text-align:left}
     <section id="reportPrint"></section>
 
     <section class="card story" id="training">
-      <div class="head"><h2>Training analysis</h2><span class="sub" id="trainScope"></span></div>
+      <div class="head"><h2>Training analysis</h2><span class="sub" id="trainScope"></span><span class="sub">· WHOOP-recorded activity. Sets you log in the Workout tab are kept separately — see Workout → History.</span></div>
       <div class="grid" style="margin-bottom:12px">
         <div class="drv">
           <h3>Training load ratio — this week vs. your 4-week norm</h3>
@@ -476,7 +479,7 @@ async function boot() {
   sb.from("notes").select("week_start,title,body_md,highlights,created_at").order("week_start", { ascending: false }).limit(1).then(({ data }) => { if (data?.[0]) renderNote(data[0]); });
   const [d, w, s, hmq, stq, prq] = await Promise.all([
     sb.from("daily_with_baselines").select("*").order("day", { ascending: true }).limit(5000),
-    sb.from("workouts").select("start_at,end_at,tz_offset,sport_name,strain,avg_hr,max_hr,kilojoule,score_state,zone_one_ms,zone_two_ms,zone_three_ms,zone_four_ms,zone_five_ms").order("start_at", { ascending: true }).limit(5000),
+    sb.from("workouts").select("id,start_at,end_at,tz_offset,sport_name,strain,avg_hr,max_hr,kilojoule,score_state,zone_one_ms,zone_two_ms,zone_three_ms,zone_four_ms,zone_five_ms").order("start_at", { ascending: true }).limit(5000),
     sb.from("sync_log").select("ran_at,ok").eq("ok", true).order("ran_at", { ascending: false }).limit(1),
     sb.from("health_monitor").select("*").order("day", { ascending: true }).limit(5000),
     sb.from("settings").select("*").eq("id", 1).maybeSingle(),
@@ -489,6 +492,7 @@ async function boot() {
   if (!DAYS.length) { $("#app").innerHTML = `<p class="sub">No data yet — the first sync hasn't landed.</p>`; return; }
   if (s.data?.[0]) $("#synced").textContent = "Synced " + new Date(s.data[0].ran_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   render();
+  if (window.Workout) Workout.init();
 }
 $("#range").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; [...$("#range").children].forEach(x => x.classList.toggle("on", x === b)); range = +b.dataset.d; render(); });
 function lastNDays(n) { if (!n) return DAYS; const c = new Date(); c.setDate(c.getDate() - n); const k = c.toISOString().slice(0, 10); return DAYS.filter(r => r.day >= k); }
@@ -1196,5 +1200,6 @@ function weeklyTable(rows) {
   });
 }
 </script>
+<script src="workout.js"></script>
 </body>
 </html>

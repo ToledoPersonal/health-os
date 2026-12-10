@@ -8,6 +8,16 @@ Personal WHOOP dashboard. Static page (GitHub Pages) reading from a private Supa
 
 Source for the sync function and schema lives in the Supabase project (`supabase/` folder in this repo).
 
+## Workout planner & tracker
+
+The **Workout** tab turns the app into a gym companion:
+
+- **Today** — the session planned for today (by weekday), its exercises in order with start/finish photos, two technique cues, the prescription and your last result. Big checkboxes record each set; edit reps or weight inline; *Complete exercise as planned* / *Complete workout as planned* finish the remaining sets without touching anything you already edited, and *Undo* reverses a bulk completion. Finish as a full or **partial** session — unchecked sets stay incomplete.
+- **Plan** — editable templates: name, days, exercises from an 880-movement library (plus your own), prescriptions per modality (sets × reps × weight, holds, treadmill incline/speed/minutes, intervals, duration). Editing a template changes future sessions only.
+- **History** — every logged session (reopen and correct it) next to your WHOOP activities, with a one-way link so a workout is counted once.
+
+Every tap autosaves to your database and to the phone's local storage, so you can close the app mid-workout and resume. Units toggle between lb/kg and mph/km/h. Exercise photos and instructions come from free-exercise-db (public domain); curated entries link to their sources.
+
 ## Why the spiral
 
 The Health OS mark is a golden spiral, drawn from the golden ratio.

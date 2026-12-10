@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health OS · workout module harness</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* a trimmed copy of the app's base tokens so the module renders the same way */
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b0f14;--panel:#121821;--panel2:#0f141c;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);--ink:#e8edf2;--ink2:#aab4c3;--muted:#7c8799;--good:#22c55e;--warn:#f5b301;--bad:#ef4444;--hrv:#38bdf8;--rhr:#fb7185;--strain:#fbbf24;--accent:#8b9cff;--tip:#1c2430;--shadow:none}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:22px 24px 80px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-width:0}
+h2{font-size:14px;font-weight:600;margin:0}.sub{font-size:12px;color:var(--muted);margin-top:2px}.hidden{display:none !important}
+.story{margin:12px 0}.story .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}.story .head .sub{margin:0}.spacer{flex:1}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}.seg button{background:transparent;border:0;color:var(--ink2);padding:6px 11px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;border-radius:7px}.seg button.on{background:var(--panel);color:var(--ink);border:1px solid var(--line2)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--ink2)}.chip.good{color:var(--good)}
+@media (max-width:560px){main{padding:16px 14px 60px}}
+</style>
+<link rel="stylesheet" href="../workout.css">
+<script src="mock_sb.js"></script>
+</head>
+<body>
+<main>
+  <div class="card wk-banner hidden" id="wkBanner"></div>
+  <section class="card story" id="workout"><div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div></section>
+</main>
+<script>
+// globals the module expects from index.html
+const sb = supabase.createClient();
+const $ = (s) => document.querySelector(s);
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const fmtDay = (d) => new Date(d + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+let DAYS = [{ day: "2026-12-09" }];
+let WORKOUTS = [
+  { id: "w-1", start_at: new Date(Date.now() - 2 * 36e5).toISOString(), end_at: new Date(Date.now() - 1 * 36e5).toISOString(), sport_name: "weightlifting", strain: 8.1 },
+  { id: "w-2", start_at: new Date(Date.now() - 26 * 36e5).toISOString(), end_at: new Date(Date.now() - 25 * 36e5).toISOString(), sport_name: "running", strain: 12.4 },
+];
+// seed a small catalogue so the example plan resolves (ids match the real seed)
+const seed = [
+  ["Goblet_Squat", "Goblet Squat", "strength", "sets_reps", ["Goblet_Squat/0.jpg", "Goblet_Squat/1.jpg"]],
+  ["Romanian_Deadlift", "Romanian Deadlift", "strength", "sets_reps", ["Romanian_Deadlift/0.jpg", "Romanian_Deadlift/1.jpg"]],
+  ["Split_Squat_with_Dumbbells", "Split Squat with Dumbbells", "strength", "sets_reps", ["Split_Squat_with_Dumbbells/0.jpg", "Split_Squat_with_Dumbbells/1.jpg"]],
+  ["Single_Leg_Glute_Bridge", "Single Leg Glute Bridge", "calisthenics", "sets_reps", ["Single_Leg_Glute_Bridge/0.jpg", "Single_Leg_Glute_Bridge/1.jpg"]],
+  ["eccentric_heel_drops", "Eccentric heel drops (straight knee)", "strength", "sets_reps", []],
+  ["Plank", "Plank", "calisthenics", "hold", ["Plank/0.jpg", "Plank/1.jpg"]],
+  ["Dead_Bug", "Dead Bug", "calisthenics", "sets_reps", ["Dead_Bug/0.jpg", "Dead_Bug/1.jpg"]],
+  ["incline_walk_12_3_30", "Incline treadmill walk (12-3-30)", "incline_walk", "treadmill", ["Walking_Treadmill/0.jpg", "Walking_Treadmill/1.jpg"]],
+  ["knee_to_wall_rocks", "Knee-to-wall ankle rocks", "mobility", "sets_reps", []],
+  ["ninety_ninety_switch", "90/90 hip switch", "mobility", "sets_reps", []],
+  ["couch_stretch", "Couch stretch", "mobility", "hold", []],
+  ["Worlds_Greatest_Stretch", "World's Greatest Stretch", "mobility", "hold", ["Worlds_Greatest_Stretch/0.jpg", "Worlds_Greatest_Stretch/1.jpg"]],
+  ["foam_roll_calves", "Foam roll calves", "fascia", "duration", []],
+  ["Pushups", "Pushups", "calisthenics", "sets_reps", ["Pushups/0.jpg", "Pushups/1.jpg"]],
+  ["One-Arm_Dumbbell_Row", "One-Arm Dumbbell Row", "strength", "sets_reps", ["One-Arm_Dumbbell_Row/0.jpg", "One-Arm_Dumbbell_Row/1.jpg"]],
+  ["Dumbbell_Shoulder_Press", "Dumbbell Shoulder Press", "strength", "sets_reps", ["Dumbbell_Shoulder_Press/0.jpg", "Dumbbell_Shoulder_Press/1.jpg"]],
+  ["Chin-Up", "Chin-Up", "calisthenics", "sets_reps", ["Chin-Up/0.jpg", "Chin-Up/1.jpg"]],
+  ["Farmers_Walk", "Farmer's Walk", "strength", "hold", ["Farmers_Walk/0.jpg", "Farmers_Walk/1.jpg"]],
+  ["Hanging_Leg_Raise", "Hanging Leg Raise", "calisthenics", "sets_reps", ["Hanging_Leg_Raise/0.jpg", "Hanging_Leg_Raise/1.jpg"]],
+  ["easy_run", "Easy run", "run", "duration", ["Trail_Running_Walking/0.jpg", "Trail_Running_Walking/1.jpg"]],
+  ["strides", "Strides", "sprint", "intervals", ["Wind_Sprints/0.jpg", "Wind_Sprints/1.jpg"]],
+];
+MOCK.tables["public.training_exercises"] = seed.map(([id, name, category, modality, images]) => ({ id, name, category, modality, images, cues: ["Cue one for " + name, "Cue two"], instructions: ["Step one.", "Step two.", "Step three."], primary_muscles: [], media_source: images.length ? "free-exercise-db" : "Health OS", media_license: images.length ? "Unlicense (public domain)" : null, source_url: "https://example.com/source", is_custom: false }));
+</script>
+<script src="../workout.js"></script>
+</body>
+</html>

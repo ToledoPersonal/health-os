@@ -1,0 +1,145 @@
+/* Health OS · workout planner & tracker (loaded by index.html) */
+.wk-banner{display:flex;align-items:center;gap:14px;margin-bottom:12px;cursor:pointer;padding:14px 18px}
+.wk-banner .ic{width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--strain) 16%,transparent);display:grid;place-items:center;font-size:20px;flex:none}
+.wk-banner .t{font-weight:700;font-size:14.5px;letter-spacing:-.2px}
+.wk-banner .s{font-size:12.5px;color:var(--muted)}
+.wk-banner .go{margin-left:auto;padding:10px 16px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.wk-banner .prog{height:4px;border-radius:2px;background:var(--line2);margin-top:6px;overflow:hidden;width:160px;max-width:40vw}
+.wk-banner .prog i{display:block;height:100%;background:var(--good)}
+
+#workout .wtabs{display:inline-flex;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px}
+#workout .wtabs button{background:transparent;border:0;color:var(--ink2);padding:8px 14px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;border-radius:7px}
+#workout .wtabs button.on{background:var(--panel);color:var(--ink);border:1px solid var(--line2)}
+.wunits{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.wunits .seg button{padding:5px 9px}
+.wsave{font-size:12px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.wsave i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.wsave.ok i{background:var(--good)} .wsave.busy i{background:var(--warn);animation:wpulse 1s infinite} .wsave.err i{background:var(--bad)}
+@keyframes wpulse{50%{opacity:.35}}
+
+/* session header */
+.whead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.whead h3{margin:0;font-size:18px;letter-spacing:-.3px}
+.whead .meta{font-size:12.5px;color:var(--muted)}
+.wprog{flex:1 1 180px;min-width:140px}
+.wprog .bar2{height:8px;border-radius:4px;background:var(--line2);overflow:hidden}
+.wprog .bar2 i{display:block;height:100%;background:linear-gradient(90deg,var(--good),color-mix(in srgb,var(--good) 70%,var(--hrv)));transition:width .25s}
+.wprog .lbl{font-size:12px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between}
+
+/* exercise cards */
+.wex{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.wex.done{border-color:color-mix(in srgb,var(--good) 40%,transparent)}
+.wex .top{display:flex;gap:12px;align-items:flex-start}
+.wex .media{flex:none;display:flex;gap:4px;cursor:pointer}
+.wex .media img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#0a0a0a;border:1px solid var(--line)}
+.wex .media .ph{width:84px;height:84px;border-radius:10px;border:1px dashed var(--line2);display:grid;place-items:center;color:var(--muted);font-size:11px;text-align:center;padding:6px}
+.wex .media figcaption{font-size:10px;color:var(--muted);text-align:center;margin-top:3px}
+.wex .nm{font-weight:700;font-size:15.5px;letter-spacing:-.2px}
+.wex .nm small{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+.wex .cue{font-size:12.5px;color:var(--ink2);margin-top:4px;line-height:1.4}
+.wex .cue b{color:var(--ink)}
+.wex .rx{font-size:12.5px;color:var(--muted);margin-top:6px}
+.wex .prev{font-size:12px;color:var(--muted);margin-top:2px}
+.wex .prev b{color:var(--ink2);font-weight:600}
+.wsets{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.wset{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 6px}
+.wset.done{background:color-mix(in srgb,var(--good) 9%,var(--panel));border-color:color-mix(in srgb,var(--good) 35%,transparent)}
+.wset.skipped{opacity:.55}
+.wset .chk{width:56px;height:56px;border-radius:12px;border:2px solid var(--line2);background:var(--panel2);display:grid;place-items:center;font-size:24px;color:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wset.done .chk{background:var(--good);border-color:var(--good);color:#06240f}
+.wset.skipped .chk{color:var(--muted);font-size:13px;font-weight:700}
+.wset .fields{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
+.wset .f{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wset .f label{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.wset .f input,.wset .f select{width:74px;padding:9px 8px;font:inherit;font-size:16px;font-weight:600;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);text-align:center}
+.wset .f input.wide{width:96px}
+.wset .f.side select{width:82px;text-align:left}
+.wset .more{display:flex;flex-direction:column;gap:4px}
+.wset .more button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 8px;font:inherit;font-size:11.5px;cursor:pointer;min-height:30px}
+.wset .idx{font-size:11px;color:var(--muted);font-weight:600;text-align:center;margin-top:2px}
+.wex .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.wbtn{padding:11px 14px;border-radius:11px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;font-size:13px;cursor:pointer;min-height:44px}
+.wbtn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wbtn.good{background:color-mix(in srgb,var(--good) 18%,var(--panel));border-color:color-mix(in srgb,var(--good) 50%,transparent);color:var(--good)}
+.wbtn.ghost{background:transparent;color:var(--ink2)}
+.wbtn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.wbtn:disabled{opacity:.45;cursor:default}
+
+/* sticky action bar while a workout is live */
+.wbar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:16px;padding:10px;margin-top:8px;box-shadow:0 12px 40px -18px rgba(0,0,0,.8)}
+.wbar .wbtn{flex:1 1 auto}
+
+/* toast / undo */
+.wtoast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--tip);color:#fff;border-radius:999px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;font-size:13px;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);max-width:92vw}
+.wtoast button{background:#fff;color:#111;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer}
+
+/* sheets */
+.wsheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.wsheet{background:var(--panel);border:1px solid var(--line2);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));width:min(720px,100vw);max-height:88vh;overflow:auto}
+@media (min-width:720px){.wsheet-bg{align-items:center}.wsheet{border-radius:18px}}
+.wsheet h3{margin:0 0 6px;font-size:17px}
+.wsheet .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.wsheet textarea,.wsheet input[type=text],.wsheet select,.wsheet input[type=number]{width:100%;padding:11px 12px;font:inherit;font-size:15px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink)}
+.wsheet textarea{min-height:70px;resize:vertical}
+.wsheet .imgs{display:flex;gap:8px;margin:10px 0}
+.wsheet .imgs img{width:50%;border-radius:12px;background:#0a0a0a;border:1px solid var(--line)}
+.wsheet ol{padding-left:18px;color:var(--ink2);font-size:13.5px;line-height:1.5}
+.wsheet .src{font-size:12px;color:var(--muted)}
+.wchip{padding:9px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink2);font:inherit;font-weight:600;font-size:13px;cursor:pointer;min-height:40px}
+.wchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wchip.sm{padding:6px 10px;min-height:32px;font-size:12px}
+
+/* plan / history lists */
+.wlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.wtpl{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer}
+.wtpl .nm{font-weight:700;font-size:14.5px}
+.wtpl .days{display:flex;gap:4px;margin:8px 0}
+.wtpl .days span{font-size:10.5px;font-weight:700;width:26px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+.wtpl .days span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wtpl .sub{font-size:12px;color:var(--muted)}
+.wex-badge{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);vertical-align:middle;margin-left:6px}
+.wex-badge.ex{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.wex-badge.whoop{color:var(--hrv);border-color:color-mix(in srgb,var(--hrv) 45%,transparent)}
+.wex-badge.log{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
+.whist{display:flex;flex-direction:column;gap:8px}
+.whrow{display:grid;grid-template-columns:92px 1fr auto;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.whrow .d{font-size:12.5px;color:var(--muted);font-weight:600}
+.whrow .n{font-weight:600}
+.whrow .s{font-size:12px;color:var(--muted)}
+.whrow .r{font-size:12.5px;color:var(--ink2);text-align:right;white-space:nowrap}
+.whrow.whoop{cursor:default}
+
+/* template editor */
+.wedit .field{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.wedit .field label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.wedit input[type=text],.wedit textarea,.wedit select,.wedit input[type=number]{padding:10px 12px;font:inherit;font-size:15px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink)}
+.wedit .days{display:flex;gap:6px;flex-wrap:wrap}
+.wedit .days button{width:44px;height:40px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink2);font:inherit;font-weight:700;cursor:pointer}
+.wedit .days button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.witem{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.witem .hd{display:flex;gap:10px;align-items:center}
+.witem .hd img{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#0a0a0a}
+.witem .hd .nm{font-weight:700;flex:1;min-width:0}
+.witem .hd .nm small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+.witem .rxf{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.witem .rxf label{display:flex;flex-direction:column;gap:2px;font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.witem .rxf input,.witem .rxf select{width:84px;padding:9px 8px;font:inherit;font-size:15px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);text-align:center}
+.witem .rxf select{width:auto;text-align:left}
+.witem .ib{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.witem .ib button{background:transparent;border:1px solid var(--line);color:var(--ink2);border-radius:9px;padding:8px 10px;font:inherit;font-size:12px;cursor:pointer;min-height:36px}
+.wpick{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin-top:8px}
+.wpick .p{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--panel2)}
+.wpick .p img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#0a0a0a;flex:none}
+.wpick .p .nm{font-weight:600;font-size:13.5px}
+.wpick .p .nm small{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
+.wnote{font-size:12px;color:var(--muted);line-height:1.5}
+.wattrib{font-size:11px;color:var(--muted);margin-top:14px}
+.wempty{padding:28px 10px;text-align:center;color:var(--muted)}
+.wempty b{color:var(--ink);display:block;font-size:15px;margin-bottom:4px}
+@media (max-width:560px){
+  .wex .media img,.wex .media .ph{width:68px;height:68px}
+  .wset{grid-template-columns:52px 1fr auto;gap:8px}
+  .wset .chk{width:52px;height:52px}
+  .wset .f input{width:66px;font-size:17px}
+  .whrow{grid-template-columns:76px 1fr auto}
+}
