@@ -13,10 +13,15 @@ const MEDIA_BASE = "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/ex
 const SIDE_LABEL = { L: "Left", R: "Right", both: "Both", each: "Each side" };
 const whoopList = () => (typeof WORKOUTS !== "undefined" && Array.isArray(WORKOUTS)) ? WORKOUTS : [];
 
+const routineCatalogue = new Map();
+const exercisePanels = new Map();
+const detailPanels = new Map();
+let initPromise = null, eventsBound = false;
+
 const W = {
   ex: new Map(), templates: [], sessions: [], cur: null, view: "today", mode: "live", // mode: live | edit (history)
   units: { weight: "lb", speed: "mph", distance: "mi" }, save: { state: "idle", msg: "" }, undo: null,
-  tpl: null, pick: null, timer: null, ready: false, loadError: null,
+  tpl: null, pick: null, timer: null, ready: false, loadError: null, historyLimit: 10,
 };
 try { Object.assign(W.units, JSON.parse(localStorage.getItem("hos.wunits") || "{}")); } catch {}
 
@@ -110,7 +115,7 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch {} };
 const lsSessions = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("hos.ws.")) { const v = lsGet(k); if (v && v.id) out.push(v); } } } catch {} return out; };
 
 let saveTimer = null, retryTimer = null, retryN = 0;
-function setSave(state, msg) { W.save = { state, msg }; const el = document.getElementById("wsave"); if (el) { el.className = "wsave " + state; el.innerHTML = `<i></i>${esc(msg)}`; } }
+function setSave(state, msg) { W.save = { state, msg }; const el = document.getElementById("wsave"); if (el) { el.className = "wsave " + state; el.innerHTML = msg ? `<i></i>${esc(msg)}` : ""; } }
 function queueSave(s, immediate) {
   if (!s) return; s.client_rev = (s.client_rev || 0) + 1; s.updated_local = Date.now();
   lsSet(LS_SESSION(s.id), s);                       // local mirror first — never lose a tap
@@ -136,13 +141,14 @@ function sessionRow(s) {
 window.addEventListener("online", () => { if (W.cur && W.cur.client_rev !== W.cur.synced_rev) flush(W.cur); });
 
 async function loadAll() {
+  W.loadError = null;
   const [ex, tp, ss] = await Promise.all([
     db().from("training_exercises").select("id,name,category,modality,equipment,level,primary_muscles,cues,instructions,images,media_source,media_license,source_url,variation_note,is_custom").limit(2000),
     db().from("training_templates").select("*").eq("archived", false).order("position").order("created_at"),
     db().from("training_sessions").select("*").order("started_at", { ascending: false }).limit(120),
   ]);
   if (ex.error || tp.error || ss.error) { W.loadError = (ex.error || tp.error || ss.error).message; return; }
-  W.ex = new Map((ex.data || []).map(e => [e.id, e])); W.templates = tp.data || []; W.sessions = ss.data || [];
+  W.ex = new Map([...routineCatalogue, ...(ex.data || []).map(e => [e.id, e])]); W.templates = tp.data || []; W.sessions = ss.data || [];
   // resume: DB in-progress vs local mirrors (take the higher revision)
   const dbOpen = W.sessions.find(s => s.status === "in_progress");
   const local = lsSessions().filter(s => s.status === "in_progress").sort((a, b) => (b.updated_local || 0) - (a.updated_local || 0))[0];
@@ -164,12 +170,13 @@ function buildSets(modality, p) {
   for (let k = 0; k < n; k++) for (const side of sides) { const prescribed = { ...base }; if (side) prescribed.side = side; sets.push({ i: i++, prescribed, actual: { ...prescribed }, status: "pending", done_at: null, note: null }); }
   return sets;
 }
-function startSession(tpl) {
+function startSession(tpl, options = {}) {
   const items = deep(tpl ? tpl.items : []);
   const s = { id: uuid(), template_id: tpl?.id || null, name: tpl?.name || "Workout", started_at: new Date().toISOString(), finished_at: null, status: "in_progress",
-    plan: items, exercises: items.map(it => { const e = exOf(it.exercise_id); return { exercise_id: it.exercise_id, name: e.name, modality: it.modality || e.modality, prescription: it.prescription || {}, note: null, sets: buildSets(it.modality || e.modality, it.prescription || {}) }; }),
-    discomfort: null, note: null, units: { ...W.units }, whoop_workout_id: null, client_rev: 0 };
+    plan: items, exercises: items.map(it => { const e = exOf(it.exercise_id); return { exercise_id: it.exercise_id, name: it.name || e.name, modality: it.modality || e.modality, prescription: it.prescription || {}, note: it.note || null, ...(it.deferred ? { deferred: true } : {}), sets: buildSets(it.modality || e.modality, it.prescription || {}) }; }),
+    discomfort: null, note: options.note || null, units: { ...W.units }, whoop_workout_id: null, client_rev: 0 };
   W.cur = s; W.mode = "live"; W.view = "today"; queueSave(s, true); render(); scrollTo();
+  return s;
 }
 const counts = (s) => { let t = 0, d = 0, k = 0; (s?.exercises || []).forEach(e => e.sets.forEach(x => { t++; if (x.status === "done") d++; if (x.status === "skipped") k++; })); return { t, d, k }; };
 const exDone = (e) => e.sets.length && e.sets.every(x => x.status !== "pending");
@@ -177,8 +184,8 @@ const exDone = (e) => e.sets.length && e.sets.every(x => x.status !== "pending")
 // quick completion ---------------------------------------------------------
 function snapshot(label) { W.undo = { label, data: deep(W.cur.exercises), at: Date.now() }; }
 function completeSet(e, x) { if (x.status === "done") { x.status = "pending"; x.done_at = null; } else { x.status = "done"; x.done_at = new Date().toISOString(); if (!x.actual || !Object.keys(x.actual).length) x.actual = { ...x.prescribed }; } }
-function completeExercise(e) { const pend = e.sets.filter(x => x.status === "pending"); if (!pend.length) return 0; snapshot(`Marked ${pend.length} set${pend.length > 1 ? "s" : ""} done`); pend.forEach(x => { x.status = "done"; x.done_at = new Date().toISOString(); }); return pend.length; }
-function completeWorkout() { let n = 0; const all = []; W.cur.exercises.forEach(e => e.sets.forEach(x => { if (x.status === "pending") all.push(x); })); if (!all.length) return 0; snapshot(`Marked ${all.length} sets done`); all.forEach(x => { x.status = "done"; x.done_at = new Date().toISOString(); n++; }); return n; }
+function completeExercise(e) { if (e.deferred) return 0; const pend = e.sets.filter(x => x.status === "pending"); if (!pend.length) return 0; snapshot(`Marked ${pend.length} set${pend.length > 1 ? "s" : ""} done`); pend.forEach(x => { x.status = "done"; x.done_at = new Date().toISOString(); }); return pend.length; }
+function completeWorkout() { let n = 0; const all = []; W.cur.exercises.filter(e => !e.deferred).forEach(e => e.sets.forEach(x => { if (x.status === "pending") all.push(x); })); if (!all.length) return 0; snapshot(`Marked ${all.length} sets done`); all.forEach(x => { x.status = "done"; x.done_at = new Date().toISOString(); n++; }); return n; }
 function undo() { if (!W.undo || !W.cur) return; W.cur.exercises = W.undo.data; W.undo = null; hideToast(); queueSave(W.cur); render(); }
 
 // ---------- previous results ----------
@@ -197,19 +204,27 @@ function prevText(exId, modality, excludeId) {
 const root = () => document.getElementById("workout");
 function render() {
   const el = root(); if (!el) return;
+  el.querySelectorAll(".wex-accordion").forEach(panel => {
+    if (panel.dataset.sessionId) exercisePanels.set(`${panel.dataset.sessionId}:${panel.dataset.exerciseIndex}`, panel.open);
+  });
+  el.querySelectorAll(".wdisclosure[id]").forEach(panel => detailPanels.set(panel.id, panel.open));
   if (W.loadError) { el.innerHTML = `<div class="head"><h2>Workout</h2></div><div class="wempty"><b>Workout tracker isn't set up yet</b>${esc(W.loadError)}</div>`; renderBanner(); return; }
   const tabs = ["today", "plan", "history"].map(v => `<button data-act="view" data-v="${v}" class="${W.view === v ? "on" : ""}">${v === "today" ? "Today" : v === "plan" ? "Plan" : "History"}</button>`).join("");
   el.innerHTML = `<div class="head" style="align-items:center"><h2>Workout</h2><div class="wtabs">${tabs}</div><span class="spacer"></span>
-    <span class="wsave ${W.save.state}" id="wsave"><i></i>${esc(W.save.msg || "")}</span>
-    <div class="wunits"><div class="seg"><button data-act="unit" data-k="weight" data-v="lb" class="${wU() === "lb" ? "on" : ""}">lb</button><button data-act="unit" data-k="weight" data-v="kg" class="${wU() === "kg" ? "on" : ""}">kg</button></div>
-    <div class="seg"><button data-act="unit" data-k="speed" data-v="mph" class="${W.units.speed === "mph" ? "on" : ""}">mph</button><button data-act="unit" data-k="speed" data-v="kmh" class="${W.units.speed === "kmh" ? "on" : ""}">km/h</button></div></div></div>
+    <span class="wsave ${W.save.state}" id="wsave">${W.save.msg ? `<i></i>${esc(W.save.msg)}` : ""}</span>
+    <details class="wdisclosure wunits-disclosure" id="wUnits" ${detailPanels.get("wUnits") ? "open" : ""}><summary>Units <span>${esc(wU())} · ${esc(sU())}</span></summary><div class="wunits"><div class="seg" role="group" aria-label="Weight units"><button data-act="unit" data-k="weight" data-v="lb" aria-pressed="${wU() === "lb"}" class="${wU() === "lb" ? "on" : ""}">lb</button><button data-act="unit" data-k="weight" data-v="kg" aria-pressed="${wU() === "kg"}" class="${wU() === "kg" ? "on" : ""}">kg</button></div>
+    <div class="seg" role="group" aria-label="Speed units"><button data-act="unit" data-k="speed" data-v="mph" aria-pressed="${W.units.speed === "mph"}" class="${W.units.speed === "mph" ? "on" : ""}">mph</button><button data-act="unit" data-k="speed" data-v="kmh" aria-pressed="${W.units.speed === "kmh"}" class="${W.units.speed === "kmh" ? "on" : ""}">km/h</button></div></div></details></div>
     <div id="wbody"></div>
-    <div class="wattrib">Exercise photos and instructions from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (public domain), plus Health OS entries with linked sources. Logged sessions are stored in your own database; WHOOP activities are imported read-only and shown separately.</div>`;
+    <details class="wdisclosure wattrib" id="wAbout" ${detailPanels.get("wAbout") ? "open" : ""}><summary>About this tracker</summary><p>Exercise photos and instructions from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (public domain), plus Health OS entries with linked sources. Logged sessions are stored in your own database; WHOOP activities are imported read-only and shown separately.</p></details>`;
   const body = el.querySelector("#wbody");
   if (W.view === "today") renderToday(body); else if (W.view === "plan") renderPlan(body); else renderHistory(body);
   renderBanner();
+  window.dispatchEvent(new CustomEvent("healthos:workout-change"));
 }
-function scrollTo() { const el = root(); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+function scrollTo() {
+  window.dispatchEvent(new CustomEvent("healthos:navigate", { detail: { page: "train", target: "workout" } }));
+  const el = root(); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 function todaysTemplates() { const wd = new Date().getDay(); return W.templates.filter(t => (t.weekdays || []).includes(wd)); }
 function renderBanner() {
@@ -226,10 +241,11 @@ function renderBanner() {
 function renderToday(body) {
   if (W.cur) { renderSession(body, W.cur); return; }
   const tt = todaysTemplates();
+  const other = W.templates.filter(t => !tt.includes(t));
   const card = (t) => `<div class="wtpl" data-act="start" data-id="${t.id}"><div class="nm">${esc(t.name)}${t.is_example ? '<span class="wex-badge ex">Example</span>' : ""}</div><div class="days">${WD.map((d, i) => `<span class="${(t.weekdays || []).includes(i) ? "on" : ""}">${d[0]}</span>`).join("")}</div><div class="sub">${t.items.length} exercises · ${esc(t.items.slice(0, 3).map(i => exOf(i.exercise_id).name).join(", "))}${t.items.length > 3 ? "…" : ""}</div><div style="margin-top:10px"><button class="wbtn pri" style="width:100%">Start</button></div></div>`;
   if (!W.templates.length) { body.innerHTML = `<div class="wempty"><b>No workout plan yet</b>Load the example week to see how it works, then edit it — or build your own in the Plan tab.<div style="margin-top:14px"><button class="wbtn pri" data-act="load-examples">Load example plan</button> <button class="wbtn" data-act="view" data-v="plan">Build my plan</button></div></div>`; return; }
   body.innerHTML = `${tt.length ? `<div class="sub" style="margin-bottom:8px">Planned for ${WD[new Date().getDay()]}</div><div class="wlist">${tt.map(card).join("")}</div>` : `<div class="sub" style="margin-bottom:8px">Nothing planned for ${WD[new Date().getDay()]} — start any session</div>`}
-    ${W.templates.filter(t => !tt.includes(t)).length ? `<div class="sub" style="margin:16px 0 8px">Other sessions</div><div class="wlist">${W.templates.filter(t => !tt.includes(t)).map(card).join("")}</div>` : ""}`;
+    ${other.length ? `<details class="wdisclosure wother" id="wOther" ${detailPanels.get("wOther") ? "open" : ""}><summary>Other sessions <span>${other.length}</span></summary><div class="wlist">${other.map(card).join("")}</div></details>` : ""}`;
 }
 
 function mediaHtml(e, size) {
@@ -251,11 +267,19 @@ function setRow(e, x, ei, si, editable) {
 }
 function exCard(e, ei, s) {
   const ex = exOf(e.exercise_id); const prev = prevText(e.exercise_id, e.modality, s.id);
-  return `<div class="wex ${exDone(e) ? "done" : ""}" id="wex${ei}"><div class="top">${mediaHtml(ex)}<div style="min-width:0;flex:1">
-      <div class="nm">${esc(ex.name)}${ex.is_custom ? '<small>custom</small>' : ""}${ex.variation_note ? `<small>${esc(ex.variation_note)}</small>` : ""}</div>${cuesHtml(ex)}
-      <div class="rx">Prescribed: ${esc(rxText(e.modality, e.prescription)) || "—"}</div>${prev ? `<div class="prev">${esc(prev)}</div>` : ""}${e.note ? `<div class="prev">Note: <b>${esc(e.note)}</b></div>` : ""}</div></div>
-    <div class="wsets">${e.sets.map((x, si) => setRow(e, x, ei, si, true)).join("")}</div>
-    <div class="acts">${e.sets.some(x => x.status === "pending") ? `<button class="wbtn good" data-act="complete-ex" data-ei="${ei}">Complete exercise as planned</button>` : `<span class="chip good">Done</span>`}<button class="wbtn ghost" data-act="add-set" data-ei="${ei}">+ Add set</button><button class="wbtn ghost" data-act="ex-note" data-ei="${ei}">${e.note ? "Edit note" : "Note"}</button><button class="wbtn ghost" data-act="detail" data-ex="${esc(ex.id)}">How to</button></div></div>`;
+  const panelKey = `${s.id}:${ei}`;
+  const firstPending = s.exercises.findIndex(item => !item.deferred && !exDone(item));
+  const open = exercisePanels.has(panelKey) ? exercisePanels.get(panelKey) : ei === (firstPending < 0 ? 0 : firstPending);
+  const done = e.sets.filter(x => x.status === "done").length;
+  const skipped = e.sets.filter(x => x.status === "skipped").length;
+  const state = e.deferred ? "Deferred" : `${done}/${e.sets.length}${skipped ? ` · ${skipped} skipped` : ""}`;
+  return `<details class="wex wex-accordion ${exDone(e) ? "done" : ""}" id="wex${ei}" data-session-id="${esc(s.id)}" data-exercise-index="${ei}" ${open ? "open" : ""}>
+    <summary class="wex-summary"><span class="wex-step">${ei + 1}</span><span class="wex-summary-copy"><span class="nm">${esc(e.name || ex.name)}</span><span class="rx">${esc(rxText(e.modality, e.prescription)) || "—"}</span></span><span class="wex-state">${esc(state)}</span><span class="wex-chevron" aria-hidden="true">⌄</span></summary>
+    <div class="wex-content"><div class="top">${mediaHtml(ex)}<div style="min-width:0;flex:1">
+      ${cuesHtml(ex)}${prev ? `<div class="prev">${esc(prev)}</div>` : ""}${e.note ? `<div class="prev">Note: <b>${esc(e.note)}</b></div>` : ""}</div></div>
+    ${e.deferred ? `<div class="wdeferred"><p>Pull deferred to a suitable setup. It stays incomplete until you actually log it.</p><button class="wbtn" data-act="resume-deferred" data-ei="${ei}">I have a suitable setup — log this pull</button></div>` : `<div class="wsets">${e.sets.map((x, si) => setRow(e, x, ei, si, true)).join("")}</div>
+    <div class="acts">${e.sets.some(x => x.status === "pending") ? `<button class="wbtn good" data-act="complete-ex" data-ei="${ei}">Complete exercise as planned</button>` : `<span class="chip ${done === e.sets.length ? "good" : ""}">${done === e.sets.length ? "Done" : `${done} done · ${skipped} skipped`}</span>`}<button class="wbtn ghost" data-act="add-set" data-ei="${ei}">+ Add set</button><button class="wbtn ghost" data-act="ex-note" data-ei="${ei}">${e.note ? "Edit note" : "Note"}</button></div>`}
+    <button class="wbtn ghost" data-act="detail" data-ex="${esc(ex.id)}" style="margin-top:10px">Technique & options</button></div></details>`;
 }
 function renderSession(body, s) {
   const c = counts(s); const live = s.status === "in_progress";
@@ -265,9 +289,12 @@ function renderSession(body, s) {
       ${W.mode === "edit" ? `<button class="wbtn" data-act="close-edit">Done editing</button>` : ""}</div>
     ${s.exercises.map((e, ei) => exCard(e, ei, s)).join("")}
     ${!s.exercises.length ? `<div class="wempty">No exercises in this session.</div>` : ""}
-    <div class="wex" style="padding:12px 14px"><div class="sub" style="margin-bottom:8px">How did it feel? (optional — Achilles check-in)</div><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${["none", "mild", "notable"].map(v => `<button class="wchip ${s.discomfort === v ? "on" : ""}" data-act="discomfort" data-v="${v}">${v === "none" ? "No discomfort" : v === "mild" ? "Mild" : "Notable"}</button>`).join("")}<input type="text" placeholder="Short note (optional)" value="${esc(s.note || "")}" data-act="session-note" style="flex:1;min-width:180px;padding:10px 12px;font:inherit;font-size:14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink)"></div></div>
-    ${live ? `<div class="wbar"><button class="wbtn good" data-act="complete-all" ${c.d + c.k === c.t ? "disabled" : ""}>Complete workout as planned</button><button class="wbtn pri" data-act="finish">Finish workout</button><button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost danger" data-act="discard">Discard</button></div>`
-          : `<div class="wbar"><button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost" data-act="link-whoop">${s.whoop_workout_id ? "Change WHOOP link" : "Link to WHOOP activity"}</button><button class="wbtn" data-act="reopen">Reopen</button><button class="wbtn ghost danger" data-act="delete-session">Delete</button><button class="wbtn pri" data-act="close-edit">Done</button></div>`}`;
+    <div class="wex" style="padding:12px 14px"><div class="sub" style="margin-bottom:8px">How did it feel? (optional)</div><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${["none", "mild", "notable"].map(v => `<button class="wchip ${s.discomfort === v ? "on" : ""}" data-act="discomfort" data-v="${v}">${v === "none" ? "No discomfort" : v === "mild" ? "Mild" : "Notable"}</button>`).join("")}<input type="text" placeholder="Short note (optional)" value="${esc(s.note || "")}" data-act="session-note" style="flex:1;min-width:180px;padding:10px 12px;font:inherit;font-size:14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink)"></div></div>
+    <div class="wbar"><button class="wbtn pri" data-act="${live ? "finish" : "close-edit"}">${live ? "Finish workout" : "Done editing"}</button>
+      <details class="wdisclosure wactions" id="wActions"><summary class="wbtn">More</summary><div class="wactions-popup" role="group" aria-label="More workout actions">
+        ${live ? `<button class="wbtn good" data-act="complete-all" ${c.d + c.k === c.t ? "disabled" : ""}>Complete workout as planned</button><button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost danger" data-act="discard">Discard</button>`
+          : `<button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost" data-act="link-whoop">${s.whoop_workout_id ? "Change WHOOP link" : "Link to WHOOP activity"}</button><button class="wbtn" data-act="reopen">Reopen</button><button class="wbtn ghost danger" data-act="delete-session">Delete</button>`}
+      </div></details></div>`;
   if (live) { clearInterval(W.timer); W.timer = setInterval(() => { if (W.cur && W.view === "today" && document.visibilityState === "visible") { const m = body.querySelector(".whead .meta"); if (m) m.innerHTML = m.innerHTML.replace(/\d+ min/, Math.round((Date.now() - started) / 60000) + " min"); } }, 30000); }
 }
 
@@ -360,11 +387,12 @@ function renderHistory(body) {
   const whoop = whoopList().filter(w => w.id && !linked.has(w.id)).slice(-60).map(w => ({ kind: "whoop", id: w.id, when: w.start_at, name: (w.sport_name || "activity").replace(/_/g, " "), strain: w.strain, mins: w.end_at ? Math.round((new Date(w.end_at) - new Date(w.start_at)) / 60000) : null }));
   const rows = logged.map(s => ({ kind: "log", id: s.id, when: s.started_at, s })).concat(whoop).sort((a, b) => b.when.localeCompare(a.when)).slice(0, 80);
   if (!rows.length) { body.innerHTML = `<div class="wempty"><b>No history yet</b>Finished workouts (and your WHOOP activities) show up here.</div>`; return; }
-  body.innerHTML = `<div class="sub" style="margin-bottom:10px"><span class="wex-badge log">Logged</span> = sets you recorded here · <span class="wex-badge whoop">WHOOP</span> = imported activity (heart-rate based, read-only). Link a logged session to its WHOOP activity so it appears once.</div><div class="whist">${rows.map(r => {
+  const visibleRows = rows.slice(0, W.historyLimit);
+  body.innerHTML = `<div class="sub" style="margin-bottom:10px"><span class="wex-badge log">Logged</span> = sets you recorded here · <span class="wex-badge whoop">WHOOP</span> = imported activity (heart-rate based, read-only). Link a logged session to its WHOOP activity so it appears once.</div><div class="whist">${visibleRows.map(r => {
     const d = new Date(r.when); const ds = d.toLocaleDateString([], { month: "short", day: "numeric" }) + "<br><span style=\"font-weight:500\">" + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "</span>";
     if (r.kind === "whoop") return `<div class="whrow whoop"><div class="d">${ds}</div><div><div class="n">${esc(r.name)} <span class="wex-badge whoop">WHOOP</span></div><div class="s">${r.mins ? r.mins + " min · " : ""}strain ${r.strain != null ? (+r.strain).toFixed(1) : "–"}</div></div><div class="r"></div></div>`;
     const s = r.s, c = counts(s); const wh = s.whoop_workout_id ? whoopList().find(w => w.id === s.whoop_workout_id) : null;
-    return `<div class="whrow" data-act="open-session" data-id="${s.id}"><div class="d">${ds}</div><div><div class="n">${esc(s.name)} <span class="wex-badge log">Logged</span>${wh ? '<span class="wex-badge whoop">WHOOP</span>' : ""}${s.status === "partial" ? '<span class="wex-badge">Partial</span>' : ""}</div><div class="s">${c.d}/${c.t} sets${c.k ? ` · ${c.k} skipped` : ""}${s.discomfort && s.discomfort !== "none" ? ` · ${s.discomfort} discomfort` : ""}${wh ? ` · strain ${(+wh.strain).toFixed(1)}` : ""}</div></div><div class="r">${s.finished_at ? Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 60000) + " min" : ""}</div></div>`; }).join("")}</div>`;
+    return `<div class="whrow" data-act="open-session" data-id="${s.id}"><div class="d">${ds}</div><div><div class="n">${esc(s.name)} <span class="wex-badge log">Logged</span>${wh ? '<span class="wex-badge whoop">WHOOP</span>' : ""}${s.status === "partial" ? '<span class="wex-badge">Partial</span>' : ""}</div><div class="s">${c.d}/${c.t} sets${c.k ? ` · ${c.k} skipped` : ""}${s.discomfort && s.discomfort !== "none" ? ` · ${s.discomfort} discomfort` : ""}${wh ? ` · strain ${(+wh.strain).toFixed(1)}` : ""}</div></div><div class="r">${s.finished_at ? Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 60000) + " min" : ""}</div></div>`; }).join("")}</div><div class="whistory-more" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px"><span class="sub" role="status">Showing ${visibleRows.length} of ${rows.length} recent activities</span>${visibleRows.length < rows.length ? `<button class="wbtn" data-act="history-more">Show 10 more</button>` : ""}</div>`;
 }
 
 // ---------- sheets / toasts ----------
@@ -388,7 +416,7 @@ function finishSheet() {
   const near = whoopList().filter(w => w.id && Math.abs(new Date(w.start_at) - new Date(s.started_at)) < 36e5 * 18).slice(-6).reverse();
   sheet(`<h3>Finish workout</h3><div class="wnote">${c.d} of ${c.t} sets done${c.k ? `, ${c.k} skipped` : ""}${pend ? `, <b>${pend} not done</b>. Unchecked sets stay incomplete — the session will be saved as <b>partial</b>.` : ". Nice — full session."}</div>
     <div class="row">${["none", "mild", "notable"].map(v => `<button class="wchip ${s.discomfort === v ? "on" : ""}" data-fin-disc="${v}">${v === "none" ? "No discomfort" : v === "mild" ? "Mild discomfort" : "Notable discomfort"}</button>`).join("")}</div>
-    <div class="row"><textarea id="wfNote" placeholder="Note (optional) — e.g. right Achilles tight on calf raises">${esc(s.note || "")}</textarea></div>
+    <div class="row"><textarea id="wfNote" placeholder="Note (optional) — effort, variation, or anything to adjust next time">${esc(s.note || "")}</textarea></div>
     ${near.length ? `<div class="wnote">Link to a WHOOP activity (so it's counted once):</div><div class="row"><select id="wfLink"><option value="">Don't link</option>${near.map(w => `<option value="${w.id}" ${s.whoop_workout_id === w.id ? "selected" : ""}>${esc((w.sport_name || "activity").replace(/_/g, " "))} · ${new Date(w.start_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · strain ${(+w.strain).toFixed(1)}</option>`).join("")}</select></div>` : `<div class="wnote">No WHOOP activity near this time yet — WHOOP usually syncs within a few hours; you can link it later from History.</div>`}
     <div class="row" style="margin-top:14px"><button class="wbtn pri" id="wfGo">${pend ? "Finish as partial" : "Finish"}</button><button class="wbtn ghost" data-act="sheet-close">Keep going</button></div>`);
   document.querySelectorAll("[data-fin-disc]").forEach(b => b.onclick = () => { s.discomfort = b.dataset.finDisc; document.querySelectorAll("[data-fin-disc]").forEach(x => x.classList.toggle("on", x === b)); });
@@ -416,11 +444,13 @@ function onClick(e) {
     case "view": W.view = b.dataset.v; if (W.mode === "edit") { W.cur = null; W.mode = "live"; restoreOpen(); } render(); break;
     case "open-today": W.view = "today"; render(); scrollTo(); break;
     case "open-history": W.view = "history"; render(); scrollTo(); break;
-    case "unit": W.units[b.dataset.k] = b.dataset.v; if (b.dataset.k === "speed") W.units.distance = b.dataset.v === "kmh" ? "km" : "mi"; lsSet("hos.wunits", W.units); render(); break;
+    case "history-more": W.historyLimit += 10; render(); document.querySelector('[data-act="history-more"]')?.focus({ preventScroll: true }); break;
+    case "unit": W.units[b.dataset.k] = b.dataset.v; if (b.dataset.k === "speed") W.units.distance = b.dataset.v === "kmh" ? "km" : "mi"; lsSet("hos.wunits", W.units); render(); document.querySelector(`[data-act="unit"][data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true }); break;
     case "start": { const t = W.templates.find(t => t.id === b.dataset.id); if (W.cur) { if (!confirm("A workout is already in progress. Start another one anyway?")) return; } startSession(t); break; }
     case "load-examples": loadExamples(); break;
-    case "check": if (!x) return; completeSet(ex, x); queueSave(s); render(); break;
-    case "skip": if (!x) return; x.status = x.status === "skipped" ? "pending" : "skipped"; if (x.status === "skipped") x.done_at = null; queueSave(s); render(); break;
+    case "resume-deferred": if (!ex) return; ex.deferred = false; ex.note = "Deferred pull resumed with a suitable setup. Record the version and actual work."; queueSave(s); render(); break;
+    case "check": if (!x || ex.deferred) return; completeSet(ex, x); queueSave(s); render(); break;
+    case "skip": if (!x || ex.deferred) return; x.status = x.status === "skipped" ? "pending" : "skipped"; if (x.status === "skipped") x.done_at = null; queueSave(s); render(); break;
     case "del-set": if (!x) return; if (!confirm(`Remove set ${si + 1}?`)) return; ex.sets.splice(si, 1); ex.sets.forEach((y, i) => y.i = i); queueSave(s); render(); break;
     case "add-set": { if (!ex) return; const last = ex.sets[ex.sets.length - 1]; const prescribed = last ? { ...last.prescribed } : {}; ex.sets.push({ i: ex.sets.length, prescribed, actual: last ? { ...last.actual } : { ...prescribed }, status: "pending", done_at: null, note: null }); queueSave(s); render(); break; }
     case "complete-ex": { if (!ex) return; const n = completeExercise(ex); if (n) { queueSave(s); render(); toast(`${ex.name}: ${n} set${n > 1 ? "s" : ""} marked done`, true); } break; }
@@ -467,17 +497,58 @@ function onInput(e) {
   else if (t.dataset.act === "tpl-side") { const it = W.tpl.items[+t.dataset.ii]; it.prescription.side = t.value || null; }
 }
 
+// ---------- public routine integration ----------
+// Routine exercise IDs are stored inside session JSON, not as foreign keys. The
+// curated catalogue is merged on every load, so saved routines retain their cues.
+function registerExercises(exercises) {
+  let added = false;
+  exercises.forEach(e => { if (e.id && e.name && FIELDS[e.modality]) { routineCatalogue.set(e.id, deep(e)); if (!W.ex.has(e.id)) { W.ex.set(e.id, deep(e)); added = true; } } });
+  // The tracker can restore a session before the Morning script arrives. Refresh
+  // that existing session once its catalogue is available so cues appear at once.
+  if (added && W.ready) render();
+}
+function activeSession() {
+  return (W.cur?.status === "in_progress" ? W.cur : null) ||
+    (W.liveStash?.status === "in_progress" ? W.liveStash : null) || W.sessions.find(s => s.status === "in_progress") || null;
+}
+function resumeActive() {
+  const active = activeSession(); if (!active) return false;
+  // Navigate before render() refreshes the Morning card containing the clicked
+  // button. Also bring an unsaved plan editor into view without discarding it.
+  if (W.tpl) { W.view = "plan"; scrollTo(); render(); return false; }
+  W.cur = active; W.liveStash = null; W.mode = "live"; W.view = "today";
+  scrollTo(); render(); return true;
+}
+async function startRoutine(routine) {
+  if (!W.ready) await init();
+  if (!W.ready || W.loadError) return { ok: false, reason: "unavailable" };
+  if (activeSession()) return { ok: false, reason: "active", name: activeSession().name };
+  if (W.mode === "edit" || W.tpl) return { ok: false, reason: "editing" };
+  if (!routine || !Array.isArray(routine.items) || !routine.items.length || routine.items.some(it => !routineCatalogue.has(it.exercise_id) || !FIELDS[it.modality])) return { ok: false, reason: "invalid" };
+  const session = startSession({ name: routine.name || "Morning Movement", items: routine.items }, { note: routine.note });
+  return { ok: true, id: session.id };
+}
+
 // ---------- init ----------
 async function init() {
+  if (W.ready) { render(); return; }
+  if (initPromise) return initPromise;
   const el = root(); if (!el) return;
-  el.innerHTML = `<div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div>`;
-  await loadAll(); render();
-  document.addEventListener("click", (e) => { if (e.target.closest("#workout, #wkBanner, #wtoast, #wsheet")) onClick(e); });
-  document.addEventListener("input", (e) => { if (e.target.closest("#workout")) onInput(e); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && W.cur && W.cur.client_rev !== W.cur.synced_rev) flush(W.cur); });
-  window.addEventListener("beforeunload", () => { if (W.cur) lsSet(LS_SESSION(W.cur.id), W.cur); });
+  initPromise = (async () => {
+    el.innerHTML = `<div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div>`;
+    await loadAll(); render();
+    if (!eventsBound) {
+      document.addEventListener("click", (e) => { if (e.target.closest("#workout, #wkBanner, #wtoast, #wsheet")) onClick(e); });
+      document.addEventListener("input", (e) => { if (e.target.closest("#workout")) onInput(e); });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && W.cur && W.cur.client_rev !== W.cur.synced_rev) flush(W.cur); });
+      window.addEventListener("beforeunload", () => { if (W.cur) lsSet(LS_SESSION(W.cur.id), W.cur); });
+      eventsBound = true;
+    }
+    window.dispatchEvent(new CustomEvent("healthos:workout-ready"));
+  })();
+  try { await initPromise; } finally { initPromise = null; }
 }
-window.Workout = { init, state: W, render };
+window.Workout = { init, state: W, render, registerExercises, startRoutine, resumeActive, activeSession };
 // If the dashboard already booted before this file loaded, start now.
-if (typeof DAYS !== "undefined" && Array.isArray(DAYS) && DAYS.length && !W.ready) init();
+if (!W.ready && ((typeof booted !== "undefined" && booted) || (typeof DAYS !== "undefined" && Array.isArray(DAYS) && DAYS.length))) init();
 })();

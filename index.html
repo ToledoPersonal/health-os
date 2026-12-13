@@ -283,17 +283,22 @@ th:first-child,td:first-child{text-align:left}
 @media (max-width:980px){.hero{grid-template-columns:1fr 1fr}.today{grid-column:1/-1;grid-row:auto}.insights{grid-template-columns:1fr}.drivers{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
 @media (max-width:560px){.today{flex-direction:column;align-items:flex-start}.bar{grid-template-columns:110px 1fr 40px}main{padding:16px 14px 60px}.top .in{padding:10px 14px}}
 </style>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="morning.css">
+<link rel="stylesheet" href="nutrition.css">
 </head>
 <body>
+<a class="skip-link" href="#screenTitle">Skip to content</a>
 <header class="top"><div class="in">
-  <div class="brand"><img class="mark" src="icons/mark.svg" alt="">Health OS</div>
-  <span class="synced" id="synced"></span>
-  <nav class="nav" id="nav" style="margin-left:8px"><a href="#workout">Workout</a><a href="#report">Report</a><a href="#vitals">Vitals</a><a href="#healthspan">Healthspan</a><a href="#training">Training</a><a href="#charts">Trends</a></nav>
+  <a class="brand" href="#overview" data-route="overview" aria-label="Health OS home"><img class="mark" src="icons/mark.svg" alt="">Health OS</a>
+  <nav class="app-nav" id="nav" aria-label="Main navigation">
+    <a href="#overview" data-route="overview" data-page-link="overview" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></a>
+    <a href="#nutrition" data-route="nutrition" data-page-link="nutrition"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v6c0 2 4 2 4 0V3M6 3v18M17 3c-3 4-4 8 0 8h2M19 3v18"/></svg><span>Nutrition</span></a>
+    <a href="#fitness" data-route="fitness" data-page-link="fitness"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 16 18M3 5l2-2 4 4-2 2zm12 12 2-2 4 4-2 2zM3 9l6-6m6 18 6-6"/></svg><span>Fitness</span></a>
+  </nav>
   <span class="spacer"></span>
-  <div class="seg" id="range">
-    <button data-d="7">7d</button><button data-d="30" class="on">30d</button><button data-d="90">90d</button><button data-d="180">6mo</button><button data-d="365">1y</button><button data-d="0">All</button>
-  </div>
-  <button class="icon" id="theme" title="Toggle theme">◐</button>
+  <button class="icon profile-button" data-route="healthspan" data-open-details="profileSettings" aria-label="Profile and sign-in settings" title="Profile and sign-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button>
+  <button class="icon" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">◐</button>
   <button class="link hidden" id="signout">Sign out</button>
 </div></header>
 
@@ -307,7 +312,18 @@ th:first-child,td:first-child{text-align:left}
   </section>
 
   <section id="app" class="hidden">
-    <div class="hero">
+    <div class="screen-heading">
+      <div><p class="screen-kicker" id="screenKicker"></p><h1 id="screenTitle" tabindex="-1">Overview</h1><p id="screenLead">Your health at a glance, with a plan for what comes next.</p><span class="synced" id="synced" data-page="overview"></span></div>
+    </div>
+    <nav class="section-nav" data-page="overview" aria-label="Overview sections"><a href="#overview" data-route="overview" data-section-link="today" aria-current="page">Today</a><a href="#analytics" data-route="analytics" data-section-link="analytics">Analytics</a><a href="#planning" data-route="planning" data-section-link="planning">Planning</a></nav>
+    <nav class="section-nav" data-page="fitness" aria-label="Fitness sections" hidden><a href="#fitness" data-route="fitness" data-section-link="workouts">Workouts</a><a href="#morning" data-route="morning" data-section-link="morning">Morning Movement</a></nav>
+    <div class="analysis-tools" data-page="overview" data-panel="charts vitals training healthspan" hidden>
+      <label class="analysis-picker" data-page="overview" data-panel="charts vitals training healthspan"><span>Explore</span><select id="analysisView" aria-label="Analytics view"><option value="charts">Recovery &amp; sleep</option><option value="vitals">Vitals &amp; baselines</option><option value="training">Training load</option><option value="healthspan">Healthspan</option></select></label>
+      <div class="data-toolbar" data-page="overview" data-panel="charts vitals training"><span class="toolbar-label">Time range</span><div class="seg" id="range" aria-label="Analysis time range"><button data-d="7" aria-pressed="false">7d</button><button data-d="30" class="on" aria-pressed="true">30d</button><button data-d="90" aria-pressed="false">90d</button><button data-d="180" aria-pressed="false">6mo</button><button data-d="365" aria-pressed="false">1y</button><button data-d="0" aria-pressed="false">All</button></div></div>
+    </div>
+    <div id="dataState" class="data-state hidden" data-page="overview" role="status"></div>
+    <section id="morning" class="card morning" data-page="fitness" data-panel="morning" hidden></section>
+    <div class="hero" id="dailySummary" data-page="overview" data-panel="today">
       <div class="card today" id="today">
         <div class="ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="ringBar" cx="60" cy="60" r="52" stroke-dasharray="0 1000"/></svg><div class="val"><span><span id="ringVal">–</span><small>%</small></span></div></div>
         <div>
@@ -317,28 +333,34 @@ th:first-child,td:first-child{text-align:left}
           <div class="target">Suggested strain today <b id="targetStrain">–</b><span id="targetNote"></span></div>
         </div>
       </div>
-      <div class="card tile" style="cursor:pointer" onclick="document.getElementById('vitals').scrollIntoView({behavior:'smooth'})"><div class="lbl">Vitals this morning</div><div class="v" id="tVit">–</div><span class="chip" id="dVit"></span><svg class="spark" id="sVit"></svg></div>
-      <div class="card tile" style="cursor:pointer" onclick="document.getElementById('training').scrollIntoView({behavior:'smooth'})"><div class="lbl">Training load ratio</div><div class="v" id="tLoad">–</div><span class="chip" id="dLoad"></span><svg class="spark" id="sLoad"></svg></div>
+      <a class="card tile" href="#vitals" data-route="vitals"><div class="lbl">Vitals this morning <span class="shortcut-chevron" aria-hidden="true"></span></div><div class="v" id="tVit">–</div><span class="chip" id="dVit"></span><svg class="spark" id="sVit"></svg></a>
+      <a class="card tile" href="#training" data-route="training"><div class="lbl">Training load <span class="shortcut-chevron" aria-hidden="true"></span></div><div class="v" id="tLoad">–</div><span class="chip" id="dLoad"></span><svg class="spark" id="sLoad"></svg></a>
       <div class="card tile"><div class="lbl">Sleep last night</div><div class="v" id="tSleep">–</div><span class="chip" id="dSleep"></span><svg class="spark" id="sSleep"></svg></div>
       <div class="card tile"><div class="lbl">Day strain</div><div class="v" id="tStrain">–</div><span class="chip" id="dStrain"></span><svg class="spark" id="sStrain"></svg></div>
     </div>
-    <div class="card wk-banner hidden" id="wkBanner"></div>
-    <section class="card story" id="workout"><div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div></section>
+    <div class="card wk-banner hidden" id="wkBanner" data-page="overview" data-panel="today"></div>
+    <div class="overview-shortcuts" data-page="overview" data-panel="today"><a href="#planning" data-route="planning"><span>Your plan<small>Goals and weekly priorities</small></span><span class="shortcut-chevron" aria-hidden="true"></span></a><a href="#morning" data-route="morning"><span>Morning Movement<small>Breathing, mobility, strength</small></span><span class="shortcut-chevron" aria-hidden="true"></span></a></div>
+    <section class="card story" id="workout" data-page="fitness" data-panel="workout" hidden><div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div></section>
 
-    <section class="card story report" id="report">
-      <div class="head"><h2>Analyst report</h2><span class="sub" id="reportScope"></span></div>
+    <section class="nutrition" id="nutrition" data-page="nutrition" data-panel="nutrition" hidden aria-label="Nutrition dashboard">
+      <p class="sub" role="status">Loading nutrition…</p>
+    </section>
+
+    <section class="card story report" id="report" data-page="overview" data-panel="report" hidden>
+      <div class="head"><h2>Your plan</h2><span class="sub" id="reportScope"></span></div>
       <div class="note hidden" id="note"></div>
-      <div class="goals">
+      <details class="disclosure" id="goalSettings"><summary><span>Goals &amp; preferences<small>Choose what you want to focus on</small></span></summary><div class="disclosure-body"><div class="goals">
         <div class="drv"><h3>What are you optimizing for?</h3><div class="sub">Pick a primary goal (first tap) and up to two secondary. The protocol, weekly plan, watch list and Insights all adapt.</div>
           <div class="gchips" id="gchips"></div>
           <div class="setform" id="eventForm" style="display:none"><label>Event<input type="text" id="gEvName" placeholder="e.g. Half marathon" style="width:170px"></label><label>Date<input type="date" id="gEvDate"></label></div>
           <div class="sub" id="gmsg" style="margin-top:8px"></div></div>
         <div class="drv"><h3>Goal progress</h3><div class="gprog" id="gprog"></div></div>
-      </div>
+      </div></div></details>
       <p class="summary" id="summary"></p>
-      <h2 style="margin-bottom:10px">Top 5 leverage points <span class="sub" style="display:inline;font-weight:400">· ranked by recovery points you're leaving on the table each day</span></h2>
+      <details class="disclosure"><summary><span>Your biggest opportunities<small>Five patterns from your recovery data</small></span></summary><div class="disclosure-body">
       <div class="lev" id="leverage"></div>
-      <h2 style="margin:20px 0 0">This week's protocol <span class="sub" style="display:inline;font-weight:400" id="protoWeek"></span></h2>
+      </div></details>
+      <details class="disclosure"><summary><span>This week's protocol<small id="protoWeek"></small></span></summary><div class="disclosure-body">
       <div class="proto">
         <div class="pcol crit"><h3>Non-negotiables</h3><ul id="pCrit"></ul></div>
         <div class="pcol win"><h3>Quick wins</h3><ul id="pWin"></ul></div>
@@ -346,38 +368,39 @@ th:first-child,td:first-child{text-align:left}
       </div>
       <div class="week" id="week"></div>
       <div class="rule" id="weekRule"></div>
+      </div></details>
       <div class="foot">Effect sizes are differences in your own average recovery between days with and without each factor. "Strong" means the gap is unlikely to be noise (t ≥ 2.5); "moderate" t ≥ 1.7. Patterns, not diagnoses.</div>
     </section>
 
-    <section class="card story" id="vitals">
+    <section class="card story" id="vitals" data-page="overview" data-panel="vitals" hidden>
       <div class="head"><h2>Health Monitor</h2><span class="sub" id="vitScope">Each morning's vitals against your own prior-30-day typical range</span><span class="spacer"></span><button class="btn2" id="printBtn">Download health report (PDF)</button></div>
       <div id="vitBanner"></div>
       <div class="vgrid" id="vgrid"></div>
       <div class="drv hidden" id="vitExpand" style="margin-top:12px"><div class="ch"><div><h2 id="vitExpTitle"></h2><div class="sub">Daily value · shaded = your typical range at the time · dashed = 30-day median<span class="gran"></span></div></div><button class="btn2" id="vitExpClose">Close</button></div><div class="chart" id="cVital"><canvas></canvas></div></div>
-      <div class="drv" style="margin-top:12px"><h3>Recent flags (last 30 days)</h3><div class="flags" id="flags"></div></div>
+      <details class="disclosure"><summary><span>Recent flags<small>Last 30 days</small></span></summary><div class="disclosure-body"><div class="flags" id="flags"></div></div></details>
       <div class="foot">Typical range = 5th–95th percentile of your previous 30 mornings. Watch = past that range in the unhealthy direction; Alert = more than 2.5 standard deviations out, or three or more vitals off at once (the illness signature). Not a diagnosis — a prompt to pay attention.</div>
     </section>
 
-    <section class="card story" id="healthspan">
+    <section class="card story" id="healthspan" data-page="overview" data-panel="healthspan" hidden>
       <div class="head"><h2>Healthspan</h2><span class="sub">An approximation of WHOOP's Health Age built from published mortality research, on your last 6 months</span></div>
       <div class="hs">
         <div class="drv"><div class="big"><div><div class="eyebrow">Health Age</div><div class="age" id="hsAge">–</div><div class="sub" id="hsAgeSub"></div></div><div style="border-left:1px solid var(--line2);padding-left:18px"><div class="eyebrow">Pace of aging</div><div class="pace" id="hsPace">–</div><div class="sub" id="hsPaceSub">last 30 days vs 6-month</div></div></div>
           <p class="sub" style="margin-top:12px" id="hsSummary"></p></div>
-        <div class="drv"><h3>Your details (the API doesn't provide these)</h3>
+        <details class="disclosure" id="profileSettings"><summary><span>Profile &amp; sign-in<small>Personal details and phone app password</small></span></summary><div class="disclosure-body"><h3>Your details</h3>
           <form class="setform" id="setform"><label>Date of birth<input type="date" id="sBirth"></label><label>Sex<select id="sSex"><option value="">–</option><option value="male">Male</option><option value="female">Female</option></select></label><label>Steps / day (avg)<input type="number" id="sSteps" placeholder="optional"></label><label>Lean mass (lb)<input type="number" step="0.1" id="sLean" placeholder="optional"></label><button type="submit">Save</button><span class="sub" id="setmsg"></span></form>
           <p class="sub" style="margin-top:10px">Steps and lean mass aren't in the WHOOP API; add them if you track them elsewhere. VO₂ max is estimated from your resting and max heart rate.</p>
           <h3 style="margin-top:16px">Phone app password</h3>
           <form class="setform" id="pwform"><label>New password (12+ characters)<input type="password" id="newPw" autocomplete="new-password" minlength="12" required style="width:220px"></label><button type="submit">Set password</button><span class="sub" id="pwmsg"></span></form>
-          <p class="sub" style="margin-top:8px">Home-screen apps on iPhone can't receive the email link, so set a password once and sign in with it there. Sessions stay signed in.</p></div>
+          <p class="sub" style="margin-top:8px">Use a password to sign in from your iPhone Home Screen. Sessions stay signed in.</p></div></details>
       </div>
-      <div class="drv"><table class="hstable"><thead><tr><th>Metric</th><th>Your 6-month value</th><th>Target</th><th class="n">Years</th></tr></thead><tbody id="hsRows"></tbody></table>
-        <div class="foot" id="hsMethod">Each metric's effect is translated from published all-cause-mortality hazard ratios into years (Gompertz slope ≈ 0.09/yr), with caps, then summed — the same approach WHOOP describes, with our own coefficients. Negative years = younger. Directionally comparable to WHOOP Age, not identical.</div></div>
+      <details class="disclosure"><summary><span>What goes into the estimate<small>Metrics, targets, and methodology</small></span></summary><div class="disclosure-body table-scroll"><table class="hstable"><thead><tr><th>Metric</th><th>Your 6-month value</th><th>Target</th><th class="n">Years</th></tr></thead><tbody id="hsRows"></tbody></table>
+        <div class="foot" id="hsMethod">Each metric's effect is translated from published all-cause-mortality hazard ratios into years (Gompertz slope ≈ 0.09/yr), with caps, then summed — the same approach WHOOP describes, with our own coefficients. Negative years = younger. Directionally comparable to WHOOP Age, not identical.</div></div></details>
     </section>
 
     <section id="reportPrint"></section>
 
-    <section class="card story" id="training">
-      <div class="head"><h2>Training analysis</h2><span class="sub" id="trainScope"></span><span class="sub">· WHOOP-recorded activity. Sets you log in the Workout tab are kept separately — see Workout → History.</span></div>
+    <section class="card story" id="training" data-page="overview" data-panel="training" hidden>
+      <div class="head"><h2>Training analysis</h2><span class="sub" id="trainScope"></span><span class="sub">WHOOP-recorded activity. For sets you log yourself, open Fitness → Workouts → History.</span></div>
       <div class="grid" style="margin-bottom:12px">
         <div class="drv">
           <h3>Training load ratio — this week vs. your 4-week norm</h3>
@@ -390,27 +413,27 @@ th:first-child,td:first-child{text-align:left}
           <div class="bars" id="todBars"></div>
         </div>
       </div>
-      <div class="drv"><h3>By activity — the morning after</h3>
+      <details class="disclosure"><summary><span>Compare activities<small>How recovery changes the morning after</small></span></summary><div class="disclosure-body">
         <div style="overflow:auto"><table id="actTable"><thead><tr><th>Activity</th><th>Sessions</th><th>Avg strain</th><th>Duration</th><th>Avg HR</th><th>Next-day recovery</th><th>vs rest days</th><th>Green next day</th><th>Sleep perf after</th></tr></thead><tbody></tbody></table></div>
         <div class="foot">"Rest days" = days with no logged session, used as the baseline. Activities need ≥ 8 sessions in the window to appear.</div>
-      </div>
+      </div></details>
     </section>
 
-    <div class="grid" id="charts">
+    <div class="grid" id="charts" data-page="overview" data-panel="charts" hidden>
       <div class="card wide">
         <div class="ch"><div><h2>Recovery</h2><div class="sub">Green ≥ 67 · yellow 34–66 · red &lt; 34<span class="gran"></span></div></div><div class="kpi" id="kRec"></div></div>
         <div class="legend"><span><i style="background:var(--good)"></i>Green</span><span><i style="background:var(--warn)"></i>Yellow</span><span><i style="background:var(--bad)"></i>Red</span><span><i class="l" style="background:var(--ink2)"></i>7-day avg</span></div>
         <div class="chart" id="cRecovery"><canvas></canvas></div>
       </div>
-      <div class="card wide">
+      <details class="card wide chart-disclosure"><summary><span>Sleep<small>Stages, sleep need, and nightly patterns</small></span></summary><div class="disclosure-body">
         <div class="ch"><div><h2>Sleep</h2><div class="sub">Hours by stage · line = sleep need<span class="gran"></span></div></div><div class="kpi" id="kSleep"></div></div>
         <div class="legend"><span><i style="background:var(--sl1)"></i>Light</span><span><i style="background:var(--sl2)"></i>REM</span><span><i style="background:var(--sl3)"></i>Deep</span><span><i style="background:var(--awake)"></i>Awake</span><span><i class="l" style="background:var(--need)"></i>Need</span></div>
         <div class="chart tall" id="cSleep"><canvas></canvas></div>
-      </div>
-      <div class="card">
+      </div></details>
+      <details class="card wide chart-disclosure"><summary><span>Strain &amp; recovery<small>See how your daily effort relates to recovery</small></span></summary><div class="disclosure-body">
         <div class="ch"><div><h2>Strain vs. recovery</h2><div class="sub">Each dot is a day, colored by recovery zone</div></div></div>
         <div class="chart" id="cScatter"><canvas></canvas></div>
-      </div>
+      </div></details>
       <div class="card wide"><details><summary style="cursor:pointer;list-style:none"><h2 style="display:inline">Weekly rollup</h2> <span class="sub" style="display:inline">· averages per week (Mon–Sun) — tap to expand</span></summary>
         <div style="overflow:auto;margin-top:10px"><table id="weekly"><thead><tr><th>Week of</th><th>Days</th><th>Recovery</th><th>HRV</th><th>RHR</th><th>Strain</th><th>Sleep</th><th>Sleep perf</th><th>Sessions</th></tr></thead><tbody></tbody></table></div></details>
       </div>
@@ -475,6 +498,7 @@ sb.auth.onAuthStateChange((_e, s) => { if (s) boot(); });
 async function boot() {
   if (booted) return; booted = true;
   $("#auth").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#signout").classList.remove("hidden");
+  document.body.classList.add("app-ready");
   $("#askBtn").classList.remove("hidden");
   sb.from("notes").select("week_start,title,body_md,highlights,created_at").order("week_start", { ascending: false }).limit(1).then(({ data }) => { if (data?.[0]) renderNote(data[0]); });
   const [d, w, s, hmq, stq, prq] = await Promise.all([
@@ -486,15 +510,23 @@ async function boot() {
     sb.from("profile").select("max_hr,height_m,weight_kg").limit(1).maybeSingle(),
   ]);
   HM = hmq.data || []; SETTINGS = stq.data || {}; PROFILE = prq.data || {};
-  if (d.error) { $("#app").innerHTML = `<p>Could not load data: ${d.error.message}</p>`; return; }
+  populateProfile();
   DAYS = (d.data || []).filter(r => r.recovery_score != null || r.strain != null);
   WORKOUTS = w.data || [];
-  if (!DAYS.length) { $("#app").innerHTML = `<p class="sub">No data yet — the first sync hasn't landed.</p>`; return; }
+  if (d.error || !DAYS.length) {
+    document.body.classList.add("data-unavailable");
+    $("#dataState").textContent = d.error ? "Your health data couldn't load. You can still use Morning Movement and your workout log. Reload to try again." : "Your WHOOP data hasn't arrived yet. Morning Movement and your workout log are ready to use.";
+    $("#dataState").classList.remove("hidden");
+  }
+  $("#printBtn").disabled = !HM.length;
   if (s.data?.[0]) $("#synced").textContent = "Synced " + new Date(s.data[0].ran_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   render();
   if (window.Workout) Workout.init();
+  if (window.Morning) Morning.init();
+  if (window.Nutrition) Nutrition.init();
+  if (window.HealthNav) HealthNav.refresh();
 }
-$("#range").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; [...$("#range").children].forEach(x => x.classList.toggle("on", x === b)); range = +b.dataset.d; render(); });
+$("#range").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; [...$("#range").children].forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); range = +b.dataset.d; render(); });
 function lastNDays(n) { if (!n) return DAYS; const c = new Date(); c.setDate(c.getDate() - n); const k = c.toISOString().slice(0, 10); return DAYS.filter(r => r.day >= k); }
 
 // ---------- render ----------
@@ -993,7 +1025,9 @@ function healthspan() {
   $("#hsSummary").innerHTML = worst && best ? `Biggest cost: <b>${worst.name}</b> (${worst.years >= 0 ? "+" : ""}${worst.years.toFixed(1)} yrs). Biggest asset: <b>${best.name}</b> (${best.years.toFixed(1)} yrs). Net ${s180 >= 0 ? "+" : ""}${s180.toFixed(1)} years over the last 6 months; the last 30 days alone would net ${s30 >= 0 ? "+" : ""}${s30.toFixed(1)}.` : "";
   const maxAbs = Math.max(...I180.map(x => Math.abs(x.years || 0)), 1);
   $("#hsRows").innerHTML = I180.map(x => `<tr><td>${x.name}${x.note ? `<div class="sub">${x.note}</div>` : ""}</td><td>${x.val == null ? `<span class="na">—</span>` : x.val}</td><td>${x.target}</td><td class="n">${x.years == null ? `<span class="na">n/a</span>` : `<div class="imp"><div class="b"><i class="${x.years > 0 ? "pos" : ""}" style="left:${x.years > 0 ? 50 : 50 - Math.abs(x.years) / maxAbs * 50}%;width:${Math.abs(x.years) / maxAbs * 50}%"></i></div><span class="y ${x.years > 0 ? "pos" : x.years < 0 ? "neg" : ""}">${x.years > 0 ? "+" : ""}${x.years.toFixed(1)} yrs</span></div>`}</td></tr>`).join("");
-  // settings form
+  populateProfile();
+}
+function populateProfile() {
   $("#sBirth").value = SETTINGS.birth_date || ""; $("#sSex").value = SETTINGS.sex || ""; $("#sSteps").value = SETTINGS.steps_per_day || ""; $("#sLean").value = SETTINGS.lean_mass_kg ? LB(SETTINGS.lean_mass_kg).toFixed(1) : "";
 }
 $("#pwform").addEventListener("submit", async (e) => {
@@ -1201,5 +1235,9 @@ function weeklyTable(rows) {
 }
 </script>
 <script src="workout.js"></script>
+<script src="morning.js"></script>
+<script src="nutrition-data.js"></script>
+<script src="nutrition.js"></script>
+<script src="navigation.js"></script>
 </body>
 </html>

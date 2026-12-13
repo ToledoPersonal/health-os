@@ -57,11 +57,24 @@ Lives in `public` because that schema is already exposed through PostgREST (addi
 - Units: the DB stores lb / mph / mi; `workout.js` converts for display when the kg / km/h toggle is on.
 - WHOOP's API is read-only: logged sessions never appear in WHOOP. History shows logged sessions and WHOOP activities side by side and collapses linked pairs.
 
+## Data model (nutrition, schema `public`, prefix `nutrition_`)
+
+The approved three-area redesign now uses the supplied nutrition design references. The first version is manual logging and planning, not automated food recognition or a MyFitnessPal integration.
+
+- `nutrition_entries` — a local calendar `day`, food/water `kind`, and `logged`/`planned` status. Only logged entries contribute to totals. Food stores a user-entered name, portion, calories, and nullable protein/carbs/fat grams; water stores fl oz. Reusing a saved meal copies a snapshot. Explicitly logging a planned item changes its status with the same UUID.
+- `nutrition_meals` — reusable meal snapshots, with no ingredient-level recipe calculations.
+- `nutrition_targets` — optional positive targets per user; null means unset, with no automatic recommendation.
+- `nutrition-data.js` owns validation, aggregation, local-date helpers, and the storage adapter. `nutrition.js` + `nutrition.css` own the compact screens and dialogs.
+- Authenticated users have SELECT only, protected by ownership RLS. `supabase/functions/nutrition-save` verifies the user's token and derives ownership before service-role writes. Never accept a client-supplied owner or arbitrary table/SQL operation. Keep all schema changes in a reviewed migration; do not deploy as part of loading the app.
+- Unknown nutrients are null, explicit zeros are valid, partial sums are labeled, and averages exclude missing days. Planned food never counts as consumed. No copied screenshot targets, food history, or personal screenshots in public fixtures.
+- Nutrition saves are confirmed, not optimistic. Failed forms stay populated for retry; this module has no offline persistence. Keep that distinction from workout autosaves visible and documented.
+
 ## Conventions (non-negotiable)
 
-- **US customary units everywhere**: lb, °F, ft/in. VO₂ max stays in ml/kg/min. Convert at display time; the DB stays in WHOOP's native units.
+- **US customary units**: lb, °F, ft/in; nutrition water uses fl oz. Nutrient amounts and targets use grams as on food labels; VO₂ max stays in ml/kg/min. Convert at display time; the DB stays in WHOOP's native units.
 - **No AI-vendor names in the UI.** The chat button says "Get insights"; never "Ask Claude", "ChatGPT", etc. Vendor names are fine in code comments and this file.
 - **No build step, no framework.** `index.html` holds the dashboard (markup, CSS, JS in one file); larger features live in their own module next to it (`workout.js` + `workout.css`) and share the page's globals (`sb`, `$`, `WORKOUTS`, `WD`, `fmtDay`). Chart.js 4.5 (cdnjs) and supabase-js v2 UMD (jsdelivr) are the only runtime dependencies.
+- **Screen shell and morning routine.** `navigation.js` + `app.css` route three areas: Overview / Nutrition / Fitness, without replacing their DOM or workout state. Overview has Today / Analytics / Planning; Fitness has Workouts / Morning Movement. Analytics selects one of charts / vitals / training / healthspan. Nutrition has Today / Plan / Progress within the three-area shell, with manual food/water logging, saved meals, optional targets, and explicit missing-data states. Its migration and `nutrition-save` Edge Function are required before live use. Keep legacy section hashes, browser history, chart resizing, and the direct `#app > #reportPrint` relationship. `morning.js` + `morning.css` provide generic starter content and register exercise fallbacks with `Workout`; personal check-ins go only in user-scoped session records. Load `workout.js`, then `morning.js`, `nutrition-data.js`, `nutrition.js`, and finally `navigation.js`. No routine or template is automatically saved or completed.
 - **Dark, modern, minimal.** CSS variables for theme; cards; Inter. Don't reintroduce dense "spreadsheet" layouts.
 - **Brand mark** is the heavy golden spiral in `icons/` (`mark.svg`, `mark-grid.svg`, PNG app icons). Orange `#EFA411` on black. Use it as-is; don't redraw it.
 - **Personal baselines, not population norms.** Every status, flag and target compares David to his own history.
@@ -81,12 +94,17 @@ Lives in `public` because that schema is already exposed through PostgREST (addi
 7. **Check on both viewports** — desktop and ~390 px wide. Tables must scroll inside their card, never widen the page.
 8. **Print matters.** `#reportPrint` is the printable health report; test with print media emulation after touching it.
 9. **Workout module tests.** `test/harness.html` runs `workout.js` against an in-memory stand-in for Supabase (`test/mock_sb.js`), so logging flows (partial completion, bulk completion with prior edits, undo, close/resume, offline retry, finish, history edit, plan edit) can be exercised without a database — serve the repo folder and drive it with Playwright. Keep it passing.
+10. **Nutrition checks.** Run `node --test test/nutrition-data.test.cjs` after changes to logging, targets, dates, or persistence. Use synthetic preview fixtures for add/edit/remove, planned-to-logged, failed saves, unset targets, and mobile dialogs. Live schema/function verification remains a release gate after approval.
+11. **Navigation and morning checks.** Run `node test/morning.test.cjs` and `node --test test/navigation.test.cjs` for changes to the new modules. `test/preview_server.py` serves the actual dashboard with `test/dashboard-fixtures.js` and the mock database for visual checks. These fixtures must remain entirely synthetic; its preview route blocks outgoing API requests. Keep the no-WHOOP-data state usable for workouts and profile settings.
 
 ## Where things live
 
 ```
 index.html              the dashboard (config block near the top of <script>)
 workout.js, workout.css the workout planner & tracker module
+morning.js, morning.css generic Morning Movement routines and adjustable starter options
+navigation.js, app.css  screen navigation and shared visual design
+nutrition*.js/css       nutrition model, authenticated storage adapter, screens and dialogs
 test/                   offline harness for the workout module
 manifest.webmanifest    PWA manifest
 icons/                  app icons + SVG marks
@@ -98,7 +116,7 @@ README.md               human-facing overview and the story behind the mark
 
 ## Open roadmap (ask David before starting any of these)
 
-- Nutrition and protein logging (verbal / photo / Apple Health bridge). MyFitnessPal has no public API. Plan: a `nutrition_` table family in `public` and a `nutrition.js` module, same pattern as the workout tracker.
+- Nutrition follow-ups: barcode / photo / voice logging, ingredient-level recipes, external food data, and an Apple Health bridge. These are not implemented by the manual diary or implied by reference screenshots. Confirm integrations and scope before adding them.
 - Workout tracker follow-ups: rest timer, per-set RPE, exercise history charts, plate calculator.
 - VO₂ max trend tile.
 - Apple Health bridge for steps and continuous HR.
