@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const env = (k: string, d?: string) => Deno.env.get(k) ?? d ?? (() => { throw new Error(`Missing env ${k}`); })();
-const ALLOWED_ORIGINS = ["https://dtoledo22.github.io", "http://localhost:8765", "http://localhost:5173"];
+const ALLOWED_ORIGINS = ["https://toledopersonal.github.io", "http://localhost:8765", "http://localhost:5173"];
 const MODEL = Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5";
 const MAX_TURNS = 8;
 
@@ -100,3 +100,4 @@ Deno.serve(async (req) => {
   await admin.from("chat_log").insert({ question, answer, queries, model: MODEL, ...usage });
   return new Response(JSON.stringify({ answer, queries, model: MODEL, usage }), { headers });
 });
+
