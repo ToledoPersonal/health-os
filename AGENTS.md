@@ -6,8 +6,8 @@ Read this before changing anything. It is the shared brief for every assistant t
 
 Health OS is David Toledo's personal health dashboard. It pulls his WHOOP data into a database he owns, rebuilds the analytics WHOOP charges for (and more) in-house, and presents them as a dark, modern web app that also installs as a phone app.
 
-- Live app: https://dtoledo22.github.io/health-os/ (GitHub Pages, deploys from `main` within ~1 minute of a push)
-- Repo: https://github.com/DToledo22/health-os
+- Live app: https://toledopersonal.github.io/health-os/ (GitHub Pages, deploys from `main` within ~1 minute of a push)
+- Repo: https://github.com/ToledoPersonal/health-os
 - Owner / only user: David. He approves feature lists and visible changes **before** they are built.
 
 ## Architecture
@@ -102,3 +102,4 @@ README.md               human-facing overview and the story behind the mark
 - Workout tracker follow-ups: rest timer, per-set RPE, exercise history charts, plate calculator.
 - VO₂ max trend tile.
 - Apple Health bridge for steps and continuous HR.
+
