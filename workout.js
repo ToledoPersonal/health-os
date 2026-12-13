@@ -15,6 +15,7 @@ const whoopList = () => (typeof WORKOUTS !== "undefined" && Array.isArray(WORKOU
 
 const routineCatalogue = new Map();
 const exercisePanels = new Map();
+const detailPanels = new Map();
 let initPromise = null, eventsBound = false;
 
 const W = {
@@ -114,7 +115,7 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch {} };
 const lsSessions = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("hos.ws.")) { const v = lsGet(k); if (v && v.id) out.push(v); } } } catch {} return out; };
 
 let saveTimer = null, retryTimer = null, retryN = 0;
-function setSave(state, msg) { W.save = { state, msg }; const el = document.getElementById("wsave"); if (el) { el.className = "wsave " + state; el.innerHTML = `<i></i>${esc(msg)}`; } }
+function setSave(state, msg) { W.save = { state, msg }; const el = document.getElementById("wsave"); if (el) { el.className = "wsave " + state; el.innerHTML = msg ? `<i></i>${esc(msg)}` : ""; } }
 function queueSave(s, immediate) {
   if (!s) return; s.client_rev = (s.client_rev || 0) + 1; s.updated_local = Date.now();
   lsSet(LS_SESSION(s.id), s);                       // local mirror first — never lose a tap
@@ -206,14 +207,15 @@ function render() {
   el.querySelectorAll(".wex-accordion").forEach(panel => {
     if (panel.dataset.sessionId) exercisePanels.set(`${panel.dataset.sessionId}:${panel.dataset.exerciseIndex}`, panel.open);
   });
+  el.querySelectorAll(".wdisclosure[id]").forEach(panel => detailPanels.set(panel.id, panel.open));
   if (W.loadError) { el.innerHTML = `<div class="head"><h2>Workout</h2></div><div class="wempty"><b>Workout tracker isn't set up yet</b>${esc(W.loadError)}</div>`; renderBanner(); return; }
   const tabs = ["today", "plan", "history"].map(v => `<button data-act="view" data-v="${v}" class="${W.view === v ? "on" : ""}">${v === "today" ? "Today" : v === "plan" ? "Plan" : "History"}</button>`).join("");
   el.innerHTML = `<div class="head" style="align-items:center"><h2>Workout</h2><div class="wtabs">${tabs}</div><span class="spacer"></span>
-    <span class="wsave ${W.save.state}" id="wsave"><i></i>${esc(W.save.msg || "")}</span>
-    <div class="wunits"><div class="seg"><button data-act="unit" data-k="weight" data-v="lb" class="${wU() === "lb" ? "on" : ""}">lb</button><button data-act="unit" data-k="weight" data-v="kg" class="${wU() === "kg" ? "on" : ""}">kg</button></div>
-    <div class="seg"><button data-act="unit" data-k="speed" data-v="mph" class="${W.units.speed === "mph" ? "on" : ""}">mph</button><button data-act="unit" data-k="speed" data-v="kmh" class="${W.units.speed === "kmh" ? "on" : ""}">km/h</button></div></div></div>
+    <span class="wsave ${W.save.state}" id="wsave">${W.save.msg ? `<i></i>${esc(W.save.msg)}` : ""}</span>
+    <details class="wdisclosure wunits-disclosure" id="wUnits" ${detailPanels.get("wUnits") ? "open" : ""}><summary>Units <span>${esc(wU())} · ${esc(sU())}</span></summary><div class="wunits"><div class="seg" role="group" aria-label="Weight units"><button data-act="unit" data-k="weight" data-v="lb" aria-pressed="${wU() === "lb"}" class="${wU() === "lb" ? "on" : ""}">lb</button><button data-act="unit" data-k="weight" data-v="kg" aria-pressed="${wU() === "kg"}" class="${wU() === "kg" ? "on" : ""}">kg</button></div>
+    <div class="seg" role="group" aria-label="Speed units"><button data-act="unit" data-k="speed" data-v="mph" aria-pressed="${W.units.speed === "mph"}" class="${W.units.speed === "mph" ? "on" : ""}">mph</button><button data-act="unit" data-k="speed" data-v="kmh" aria-pressed="${W.units.speed === "kmh"}" class="${W.units.speed === "kmh" ? "on" : ""}">km/h</button></div></div></details></div>
     <div id="wbody"></div>
-    <div class="wattrib">Exercise photos and instructions from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (public domain), plus Health OS entries with linked sources. Logged sessions are stored in your own database; WHOOP activities are imported read-only and shown separately.</div>`;
+    <details class="wdisclosure wattrib" id="wAbout" ${detailPanels.get("wAbout") ? "open" : ""}><summary>About this tracker</summary><p>Exercise photos and instructions from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (public domain), plus Health OS entries with linked sources. Logged sessions are stored in your own database; WHOOP activities are imported read-only and shown separately.</p></details>`;
   const body = el.querySelector("#wbody");
   if (W.view === "today") renderToday(body); else if (W.view === "plan") renderPlan(body); else renderHistory(body);
   renderBanner();
@@ -239,10 +241,11 @@ function renderBanner() {
 function renderToday(body) {
   if (W.cur) { renderSession(body, W.cur); return; }
   const tt = todaysTemplates();
+  const other = W.templates.filter(t => !tt.includes(t));
   const card = (t) => `<div class="wtpl" data-act="start" data-id="${t.id}"><div class="nm">${esc(t.name)}${t.is_example ? '<span class="wex-badge ex">Example</span>' : ""}</div><div class="days">${WD.map((d, i) => `<span class="${(t.weekdays || []).includes(i) ? "on" : ""}">${d[0]}</span>`).join("")}</div><div class="sub">${t.items.length} exercises · ${esc(t.items.slice(0, 3).map(i => exOf(i.exercise_id).name).join(", "))}${t.items.length > 3 ? "…" : ""}</div><div style="margin-top:10px"><button class="wbtn pri" style="width:100%">Start</button></div></div>`;
   if (!W.templates.length) { body.innerHTML = `<div class="wempty"><b>No workout plan yet</b>Load the example week to see how it works, then edit it — or build your own in the Plan tab.<div style="margin-top:14px"><button class="wbtn pri" data-act="load-examples">Load example plan</button> <button class="wbtn" data-act="view" data-v="plan">Build my plan</button></div></div>`; return; }
   body.innerHTML = `${tt.length ? `<div class="sub" style="margin-bottom:8px">Planned for ${WD[new Date().getDay()]}</div><div class="wlist">${tt.map(card).join("")}</div>` : `<div class="sub" style="margin-bottom:8px">Nothing planned for ${WD[new Date().getDay()]} — start any session</div>`}
-    ${W.templates.filter(t => !tt.includes(t)).length ? `<div class="sub" style="margin:16px 0 8px">Other sessions</div><div class="wlist">${W.templates.filter(t => !tt.includes(t)).map(card).join("")}</div>` : ""}`;
+    ${other.length ? `<details class="wdisclosure wother" id="wOther" ${detailPanels.get("wOther") ? "open" : ""}><summary>Other sessions <span>${other.length}</span></summary><div class="wlist">${other.map(card).join("")}</div></details>` : ""}`;
 }
 
 function mediaHtml(e, size) {
@@ -287,8 +290,11 @@ function renderSession(body, s) {
     ${s.exercises.map((e, ei) => exCard(e, ei, s)).join("")}
     ${!s.exercises.length ? `<div class="wempty">No exercises in this session.</div>` : ""}
     <div class="wex" style="padding:12px 14px"><div class="sub" style="margin-bottom:8px">How did it feel? (optional)</div><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${["none", "mild", "notable"].map(v => `<button class="wchip ${s.discomfort === v ? "on" : ""}" data-act="discomfort" data-v="${v}">${v === "none" ? "No discomfort" : v === "mild" ? "Mild" : "Notable"}</button>`).join("")}<input type="text" placeholder="Short note (optional)" value="${esc(s.note || "")}" data-act="session-note" style="flex:1;min-width:180px;padding:10px 12px;font:inherit;font-size:14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink)"></div></div>
-    ${live ? `<div class="wbar"><button class="wbtn good" data-act="complete-all" ${c.d + c.k === c.t ? "disabled" : ""}>Complete workout as planned</button><button class="wbtn pri" data-act="finish">Finish workout</button><button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost danger" data-act="discard">Discard</button></div>`
-          : `<div class="wbar"><button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost" data-act="link-whoop">${s.whoop_workout_id ? "Change WHOOP link" : "Link to WHOOP activity"}</button><button class="wbtn" data-act="reopen">Reopen</button><button class="wbtn ghost danger" data-act="delete-session">Delete</button><button class="wbtn pri" data-act="close-edit">Done</button></div>`}`;
+    <div class="wbar"><button class="wbtn pri" data-act="${live ? "finish" : "close-edit"}">${live ? "Finish workout" : "Done editing"}</button>
+      <details class="wdisclosure wactions" id="wActions"><summary class="wbtn">More</summary><div class="wactions-popup" role="group" aria-label="More workout actions">
+        ${live ? `<button class="wbtn good" data-act="complete-all" ${c.d + c.k === c.t ? "disabled" : ""}>Complete workout as planned</button><button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost danger" data-act="discard">Discard</button>`
+          : `<button class="wbtn ghost" data-act="add-ex">+ Exercise</button><button class="wbtn ghost" data-act="link-whoop">${s.whoop_workout_id ? "Change WHOOP link" : "Link to WHOOP activity"}</button><button class="wbtn" data-act="reopen">Reopen</button><button class="wbtn ghost danger" data-act="delete-session">Delete</button>`}
+      </div></details></div>`;
   if (live) { clearInterval(W.timer); W.timer = setInterval(() => { if (W.cur && W.view === "today" && document.visibilityState === "visible") { const m = body.querySelector(".whead .meta"); if (m) m.innerHTML = m.innerHTML.replace(/\d+ min/, Math.round((Date.now() - started) / 60000) + " min"); } }, 30000); }
 }
 
@@ -439,7 +445,7 @@ function onClick(e) {
     case "open-today": W.view = "today"; render(); scrollTo(); break;
     case "open-history": W.view = "history"; render(); scrollTo(); break;
     case "history-more": W.historyLimit += 10; render(); document.querySelector('[data-act="history-more"]')?.focus({ preventScroll: true }); break;
-    case "unit": W.units[b.dataset.k] = b.dataset.v; if (b.dataset.k === "speed") W.units.distance = b.dataset.v === "kmh" ? "km" : "mi"; lsSet("hos.wunits", W.units); render(); break;
+    case "unit": W.units[b.dataset.k] = b.dataset.v; if (b.dataset.k === "speed") W.units.distance = b.dataset.v === "kmh" ? "km" : "mi"; lsSet("hos.wunits", W.units); render(); document.querySelector(`[data-act="unit"][data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true }); break;
     case "start": { const t = W.templates.find(t => t.id === b.dataset.id); if (W.cur) { if (!confirm("A workout is already in progress. Start another one anyway?")) return; } startSession(t); break; }
     case "load-examples": loadExamples(); break;
     case "resume-deferred": if (!ex) return; ex.deferred = false; ex.note = "Deferred pull resumed with a suitable setup. Record the version and actual work."; queueSave(s); render(); break;

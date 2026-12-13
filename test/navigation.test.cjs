@@ -24,7 +24,7 @@ function environment(fragment = "", signedIn = true) {
     const classes = new Set((attrs.class || "").split(/\s+/).filter(Boolean));
     const node = {
       tagName: tag.toUpperCase(), id: attrs.id, dataset: {}, hidden: Object.hasOwn(attrs, "hidden"), open: Object.hasOwn(attrs, "open"),
-      attributes: { ...attrs }, textContent: "", scrolled: 0,
+      attributes: { ...attrs }, textContent: "", value: attrs.value || "", scrolled: 0,
       classList: {
         contains: value => classes.has(value),
         add: value => classes.add(value),
@@ -42,7 +42,7 @@ function environment(fragment = "", signedIn = true) {
     }
     elements.push(node); if (node.id) ids.set(node.id, node); return node;
   }
-  for (const match of markup.matchAll(/<(body|section|div|nav|a|button|h1|h2|p|span|details)\b([^>]*)>/g)) element(match[1], attributes(match[2]));
+  for (const match of markup.matchAll(/<(body|section|div|nav|a|button|h1|h2|p|span|details|select|input)\b([^>]*)>/g)) element(match[1], attributes(match[2]));
   const body = elements.find(node => node.tagName === "BODY");
   const app = ids.get("app");
   if (signedIn) app.classList.remove("hidden");
@@ -65,10 +65,6 @@ function environment(fragment = "", signedIn = true) {
     key,
     getClientRects: () => !ids.get(owner).hidden && (key !== "sleep" || sleep.open) ? [{}] : [],
   }));
-  const sectionRoutes = new Set();
-  for (const match of markup.matchAll(/<nav\b[^>]*class="section-nav"[^>]*>([\s\S]*?)<\/nav>/g)) {
-    for (const link of match[1].matchAll(/data-route="([^"]+)"/g)) sectionRoutes.add(link[1]);
-  }
   const document = {
     body,
     getElementById: id => ids.get(id),
@@ -76,7 +72,7 @@ function environment(fragment = "", signedIn = true) {
     querySelectorAll(selector) {
       if (selector === "[data-page]") return elements.filter(node => node.dataset.page);
       if (selector === "[data-page-link]") return elements.filter(node => node.dataset.pageLink);
-      if (selector === ".section-nav [data-route]") return elements.filter(node => sectionRoutes.has(node.dataset.route) && node.tagName === "A" && !node.classList.contains("tile"));
+      if (selector === ".section-nav [data-section-link]") return elements.filter(node => node.dataset.sectionLink);
       if (selector === "#app canvas") return canvases;
       throw new Error("Unmodeled selector " + selector);
     },
@@ -105,32 +101,73 @@ function environment(fragment = "", signedIn = true) {
   };
 }
 
-test("main pages and nested panels expose exactly the chosen content", () => {
+test("exactly three main areas expose only their chosen panel", () => {
   const env = environment();
-  const visible = id => !env.ids.get(id).hidden;
-  assert(visible("morning")); assert(!visible("workout")); assert(!visible("report"));
-  env.go("train"); assert(visible("workout")); assert(!visible("morning"));
-  env.go("health"); assert(visible("vitals")); assert(!visible("report")); assert(!visible("healthspan"));
-  env.go("report"); assert(visible("report")); assert(!visible("vitals"));
-  env.go("healthspan"); assert(visible("healthspan")); assert(env.document.querySelector(".data-toolbar").hidden);
-  env.go("charts"); assert(visible("charts")); assert(!visible("training")); assert(!env.document.querySelector(".data-toolbar").hidden);
-  env.go("training"); assert(visible("training")); assert(!visible("charts"));
-  const current = env.elements.filter(node => node.dataset.pageLink && node.attributes["aria-current"] === "page");
-  assert.equal(current.length, 1); assert.equal(current[0].dataset.pageLink, "trends");
+  const links = env.elements.filter(node => node.dataset.pageLink);
+  assert.deepEqual(links.map(node => node.dataset.pageLink), ["overview", "nutrition", "fitness"]);
+  const panels = ["dailySummary", "nutrition", "workout", "morning", "charts", "vitals", "healthspan", "training", "report"];
+  const cases = [
+    ["overview", "overview", "dailySummary"], ["nutrition", "nutrition", "nutrition"],
+    ["fitness", "fitness", "workout"], ["morning", "fitness", "morning"],
+    ["analytics", "overview", "charts"], ["vitals", "overview", "vitals"],
+    ["healthspan", "overview", "healthspan"], ["training", "overview", "training"],
+    ["planning", "overview", "report"],
+  ];
+  for (const [route, page, panel] of cases) {
+    env.go(route);
+    assert.deepEqual(panels.filter(id => !env.ids.get(id).hidden), [panel], route);
+    const current = links.filter(node => node.attributes["aria-current"] === "page");
+    assert.equal(current.length, 1); assert.equal(current[0].dataset.pageLink, page);
+  }
   assert.equal(env.context.Workout.state.currentSession, "unchanged-session");
   assert.equal(env.ids.get("reportPrint").hidden, false);
 });
 
-test("legacy deep links and delayed sign-in preserve the requested destination", () => {
+test("legacy section links land in the matching area and subnavigation", () => {
+  const cases = [
+    ["today", "overview", "dailySummary", "today"], ["train", "fitness", "workout", "workouts"],
+    ["workout", "fitness", "workout", "workouts"], ["health", "overview", "vitals", "analytics"],
+    ["report", "overview", "report", "planning"], ["trends", "overview", "charts", "analytics"],
+    ["charts", "overview", "charts", "analytics"], ["morning", "fitness", "morning", "morning"],
+  ];
+  for (const [route, page, panel, section] of cases) {
+    const env = environment("#" + route);
+    assert.equal(env.document.body.dataset.page, page, route);
+    assert.equal(env.ids.get(panel).hidden, false, route);
+    const current = env.elements.filter(node => node.dataset.sectionLink && node.attributes["aria-current"] === "page");
+    assert.deepEqual(current.map(node => node.dataset.sectionLink), [section], route);
+  }
+});
+
+test("analysis selector switches panels and shared range controls only appear where useful", () => {
+  const env = environment();
+  const picker = env.ids.get("analysisView");
+  const toolbar = env.document.querySelector(".data-toolbar");
+  for (const route of ["overview", "nutrition", "fitness", "morning"]) {
+    env.go(route); assert.equal(toolbar.hidden, true, route);
+  }
+  for (const panel of ["charts", "vitals", "training", "healthspan"]) {
+    env.go(panel);
+    assert.equal(picker.value, panel);
+    assert.equal(toolbar.hidden, panel === "healthspan");
+    const current = env.elements.filter(node => node.dataset.sectionLink && node.attributes["aria-current"] === "page");
+    assert.deepEqual(current.map(node => node.dataset.sectionLink), ["analytics"]);
+  }
+  picker.value = "training"; env.emit("document", "change", { target: picker });
+  assert.equal(env.location.hash, "#training"); assert.equal(env.ids.get("training").hidden, false);
+  assert.equal(env.ids.get("healthspan").hidden, true);
+  env.go("planning"); assert.equal(toolbar.hidden, true);
+});
+
+test("delayed sign-in preserves destinations and unknown auth fragments stay intact", () => {
   const env = environment("#morning", false);
   assert.equal(env.ids.get("morning").scrolled, 0);
   env.signIn(); assert.equal(env.ids.get("morning").scrolled, 1);
   const workout = environment("#workout");
-  assert.equal(workout.document.body.dataset.page, "train"); assert.equal(workout.ids.get("workout").scrolled, 1);
-  const report = environment("#report"); assert.equal(report.ids.get("report").hidden, false);
+  assert.equal(workout.document.body.dataset.page, "fitness"); assert.equal(workout.ids.get("workout").scrolled, 1);
   const auth = environment("#access_token=opaque&type=magiclink", false);
   assert.equal(auth.location.hash, "#access_token=opaque&type=magiclink");
-  assert.equal(auth.document.body.dataset.page, "today");
+  assert.equal(auth.document.body.dataset.page, "overview");
 });
 
 test("back and forward restore page scroll without handling both events twice", () => {
@@ -138,10 +175,14 @@ test("back and forward restore page scroll without handling both events twice", 
   env.context.scrollY = 480; env.go("train");
   env.context.scrollY = 230; env.go("health");
   const before = env.scrolls.length;
-  env.history.back(); env.flush(); assert.equal(env.document.body.dataset.page, "train"); assert.equal(env.context.scrollY, 230);
+  env.history.back(); env.flush(); assert.equal(env.document.body.dataset.page, "fitness"); assert.equal(env.context.scrollY, 230);
   assert.equal(env.scrolls.length, before + 1);
-  env.history.back(); env.flush(); assert.equal(env.context.scrollY, 480); assert.equal(env.document.body.dataset.page, "today");
-  env.history.forward(); env.flush(); assert.equal(env.document.body.dataset.page, "train");
+  env.history.back(); env.flush(); assert.equal(env.context.scrollY, 480); assert.equal(env.document.body.dataset.page, "overview");
+  env.history.forward(); env.flush(); assert.equal(env.document.body.dataset.page, "fitness");
+  env.go("morning"); env.context.scrollY = 360; env.go("nutrition");
+  const morningScrolls = env.ids.get("morning").scrolled;
+  env.history.back(); env.flush(); assert.equal(env.context.scrollY, 360);
+  assert.equal(env.ids.get("morning").scrolled, morningScrolls);
 });
 
 test("workout navigation and profile shortcut reveal and focus their destinations", () => {
@@ -157,8 +198,8 @@ test("workout navigation and profile shortcut reveal and focus their destination
 
 test("modified links retain ordinary browser behavior", () => {
   const env = environment("#today");
-  const train = env.elements.find(node => node.dataset.pageLink === "train");
-  env.emit("document", "click", { target: train, ctrlKey: true, preventDefault() { assert.fail("Modified click intercepted"); } });
+  const fitness = env.elements.find(node => node.dataset.pageLink === "fitness");
+  env.emit("document", "click", { target: fitness, ctrlKey: true, preventDefault() { assert.fail("Modified click intercepted"); } });
   assert.equal(env.location.hash, "#today");
 });
 

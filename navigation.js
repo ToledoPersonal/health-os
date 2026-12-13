@@ -2,26 +2,35 @@
 (() => {
   "use strict";
   const pages = {
-    today: { title: "Today", lead: "Your recovery, routine, and next step." },
-    train: { title: "Train", lead: "Make a plan. Move well. Keep your progress." },
-    health: { title: "Health", lead: "Understand your body, one signal at a time." },
-    trends: { title: "Trends", lead: "The patterns behind your daily numbers." }
+    overview: { title: "Overview", lead: "Your health at a glance, with a plan for what comes next." },
+    nutrition: { title: "Nutrition", lead: "Food, fuel, and everyday habits." },
+    fitness: { title: "Fitness", lead: "Your workouts and morning movement, in one place." }
   };
   const routes = {
-    today: { page: "today" }, morning: { page: "today", target: "morning" },
-    train: { page: "train" }, workout: { page: "train", target: "workout" },
-    health: { page: "health", panel: "vitals" }, vitals: { page: "health", panel: "vitals" },
-    report: { page: "health", panel: "report" }, healthspan: { page: "health", panel: "healthspan" },
-    trends: { page: "trends", panel: "charts" }, charts: { page: "trends", panel: "charts" },
-    training: { page: "trends", panel: "training" }
+    overview: { page: "overview", panel: "today", section: "today" },
+    today: { page: "overview", panel: "today", section: "today" },
+    analytics: { page: "overview", panel: "charts", section: "analytics" },
+    charts: { page: "overview", panel: "charts", section: "analytics" },
+    trends: { page: "overview", panel: "charts", section: "analytics" },
+    health: { page: "overview", panel: "vitals", section: "analytics" },
+    vitals: { page: "overview", panel: "vitals", section: "analytics" },
+    healthspan: { page: "overview", panel: "healthspan", section: "analytics" },
+    training: { page: "overview", panel: "training", section: "analytics" },
+    planning: { page: "overview", panel: "report", section: "planning" },
+    report: { page: "overview", panel: "report", section: "planning" },
+    fitness: { page: "fitness", panel: "workout", section: "workouts" },
+    train: { page: "fitness", panel: "workout", section: "workouts" },
+    workout: { page: "fitness", panel: "workout", section: "workouts", target: "workout" },
+    morning: { page: "fitness", panel: "morning", section: "morning", target: "morning" },
+    nutrition: { page: "nutrition", panel: "nutrition", section: "nutrition" }
   };
   const positions = new Map();
-  let current = null, currentName = "today", lastLocation = "", pendingTarget = null;
+  let current = null, currentName = "overview", lastLocation = "", pendingTarget = null;
   const app = document.getElementById("app");
   if (!app) return;
   const ready = () => !app.classList.contains("hidden");
   const keyOf = route => route.page + ":" + (route.panel || "");
-  const routeFromHash = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : "today";
+  const routeFromHash = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
   function resizeVisibleCharts() {
     requestAnimationFrame(() => {
       if (!window.Chart) return;
@@ -31,17 +40,16 @@
     });
   }
   function activate(name, options = {}) {
-    const route = routes[name] || routes.today;
+    const route = routes[name] || routes.overview;
     if (current && !options.refresh) positions.set(keyOf(current), window.scrollY);
-    current = route; currentName = routes[name] ? name : "today";
+    current = route; currentName = routes[name] ? name : "overview";
     document.body.dataset.page = route.page;
     document.body.classList.toggle("app-ready", ready());
     app.querySelectorAll("[data-page]").forEach(element => {
-      const belongs = element.dataset.page.split(" ").includes(route.page);
-      element.hidden = !belongs || (!!element.dataset.panel && element.dataset.panel !== route.panel);
+      const belongs = element.dataset.page.split(/\s+/).includes(route.page);
+      const panelMatches = !element.dataset.panel || element.dataset.panel.split(/\s+/).includes(route.panel);
+      element.hidden = !belongs || !panelMatches;
     });
-    const toolbar = document.querySelector(".data-toolbar");
-    if (toolbar && route.panel === "healthspan") toolbar.hidden = true;
     const title = document.getElementById("screenTitle");
     title.textContent = pages[route.page].title;
     document.getElementById("screenLead").textContent = pages[route.page].lead;
@@ -50,17 +58,19 @@
       if (link.dataset.pageLink === route.page) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
-    document.querySelectorAll(".section-nav [data-route]").forEach(link => {
-      if (link.dataset.route === route.panel) link.setAttribute("aria-current", "page");
+    document.querySelectorAll(".section-nav [data-section-link]").forEach(link => {
+      if (link.dataset.sectionLink === route.section) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
+    const analysisView = document.getElementById("analysisView");
+    if (analysisView && route.section === "analytics") analysisView.value = route.panel;
     if (options.details) {
       const detail = document.getElementById(options.details);
       if (detail?.tagName === "DETAILS") detail.open = true;
     }
     resizeVisibleCharts();
     if (options.refresh && !pendingTarget) return;
-    const target = options.details || options.target || route.target || pendingTarget;
+    const target = options.details || options.target || pendingTarget || (!options.restore && route.target);
     if (!ready()) { pendingTarget = target; return; }
     pendingTarget = null;
     if (options.focus) title.focus({ preventScroll: true });
@@ -70,7 +80,7 @@
     });
   }
   function go(name, target, details) {
-    const routeName = routes[name] ? name : "today";
+    const routeName = routes[name] ? name : "overview";
     const url = location.pathname + location.search + "#" + routeName;
     if (location.hash !== "#" + routeName) history.pushState(null, "", url);
     lastLocation = location.href;
@@ -90,6 +100,9 @@
     event.preventDefault();
     go(link.dataset.route, null, link.dataset.openDetails);
   });
+  document.addEventListener("change", event => {
+    if (event.target.id === "analysisView" && routes[event.target.value]?.section === "analytics") go(event.target.value);
+  });
   function fromLocation() {
     if (lastLocation === location.href) return;
     lastLocation = location.href;
@@ -99,7 +112,7 @@
   window.addEventListener("hashchange", fromLocation);
   window.addEventListener("healthos:navigate", event => {
     const detail = event.detail || {};
-    go(detail.page || "train", detail.target);
+    go(detail.page || "fitness", detail.target);
   });
   document.addEventListener("toggle", event => {
     if (event.target.tagName === "DETAILS" && event.target.open) resizeVisibleCharts();

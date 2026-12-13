@@ -130,12 +130,12 @@ function getRoutine(config = state) {
 async function onClick(event) {
   const button = event.target.closest("button"); if (!button || !root()?.contains(button)) return;
   if (button.dataset.mmMode && MODES[button.dataset.mmMode]) { state.mode = button.dataset.mmMode; state.message = ""; render(); root().querySelector(`[data-mm-mode="${state.mode}"]`)?.focus({ preventScroll: true }); return; }
-  if (button.dataset.mmAction === "resume") { if (!window.Workout?.resumeActive()) { state.message = "Finish editing your plan in Train before resuming the current workout."; render(); } return; }
+  if (button.dataset.mmAction === "resume") { if (!window.Workout?.resumeActive()) { state.message = "Finish editing your plan in Fitness before resuming the current workout."; render(); } return; }
   if (button.dataset.mmAction !== "start" || state.starting) return;
   state.starting = true; state.message = ""; render();
   try {
     const result = await window.Workout?.startRoutine(getRoutine());
-    if (!result?.ok) state.message = result?.reason === "active" ? "A workout is already open. Resume it before starting another." : result?.reason === "editing" ? "Finish editing your plan or history entry in Train, then start your morning session." : "The workout tracker is unavailable. Reconnect and try again; your existing plan is unchanged.";
+    if (!result?.ok) state.message = result?.reason === "active" ? "A workout is already open. Resume it before starting another." : result?.reason === "editing" ? "Finish editing your plan or history entry in Fitness, then start your morning session." : "The workout tracker is unavailable. Reconnect and try again; your existing plan is unchanged.";
   } catch { state.message = "Couldn't open the tracker. Please reconnect and try again."; }
   finally { state.starting = false; render(); }
 }

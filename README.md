@@ -10,9 +10,15 @@ Source for the sync function and schema lives in the Supabase project (`supabase
 
 ## App navigation
 
-The mobile app has four persistent navigation destinations: **Today**, **Train**, **Health**, and **Trends**. Desktop uses the same destinations in the header. Each screen shows only its own content. Health separates Vitals, Report, and Healthspan; Trends separates charts and training analysis. Teaching notes, longer reports, and secondary charts expand on demand. Existing section links still open the corresponding screen, and browser Back restores navigation.
+The mobile app has three persistent navigation destinations: **Overview**, **Nutrition**, and **Fitness**. Desktop uses the same destinations in the header. Each area shows only the selected section, with the rest kept mounted so an unfinished workout or form is preserved.
 
-**Today → Morning Movement** contains three adjustable starter sessions: Recovery (about 12 minutes), Skill (about 20 minutes), and Strength (about 25–30 minutes). They share a breathing, circulation, and mobility foundation. The default is gentle Recovery; exercise variants, pulling equipment, and strength dose remain user choices. The linked LeoMoves materials are learning references, not a claim that each variation or dose reproduces his videos.
+- **Overview** separates Today, Analytics, and Planning. Analytics has a compact view selector for recovery/sleep, vitals, training load, and healthspan; Planning contains existing goals, priorities, and the weekly protocol.
+- **Nutrition** has its own clearly labeled setup space. Food logging, nutrition targets, and meal planning are not implemented or connected yet; there are no fabricated nutrition totals or new nutrition records. Its detailed workflow will follow the supplied design references.
+- **Fitness** separates Workouts from Morning Movement. Workouts retains Today, Plan, and History. Units, other sessions, teaching notes, and source details expand only when needed.
+
+Existing section links still open the corresponding area, and browser Back restores navigation. Intellectual and spiritual features are outside this version.
+
+**Fitness → Morning Movement** contains three adjustable starter sessions: Recovery (about 12 minutes), Skill (about 20 minutes), and Strength (about 25–30 minutes). They share a breathing, circulation, and mobility foundation. The default is gentle Recovery; exercise variants, pulling equipment, and strength dose remain user choices. The linked LeoMoves materials are learning references, not a claim that each variation or dose reproduces his videos.
 
 Starting a morning session uses the existing workout tracker, preserving actual quantities, partial completion, history, and offline saves. It does not replace weekly templates. An open workout must be resumed or finished before another morning session starts. Without a suitable pulling setup, the row remains deferred and cannot receive bulk completion credit. Morning sessions and profile settings remain available when WHOOP data is missing.
 
@@ -42,7 +48,7 @@ The preview's **Print layout** button builds the sample health report and applie
 
 ## Workout planner & tracker
 
-The **Workout** tab turns the app into a gym companion:
+**Fitness → Workouts** turns the app into a gym companion:
 
 - **Today** — the session planned for today (by weekday), its exercises in order with start/finish photos, two technique cues, the prescription and your last result. Big checkboxes record each set; edit reps or weight inline; *Complete exercise as planned* / *Complete workout as planned* finish the remaining sets without touching anything you already edited, and *Undo* reverses a bulk completion. Finish as a full or **partial** session — unchecked sets stay incomplete.
 - **Plan** — editable templates: name, days, exercises from an 880-movement library (plus your own), prescriptions per modality (sets × reps × weight, holds, treadmill incline/speed/minutes, intervals, duration). Editing a template changes future sessions only.
