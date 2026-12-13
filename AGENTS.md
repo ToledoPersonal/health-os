@@ -62,6 +62,7 @@ Lives in `public` because that schema is already exposed through PostgREST (addi
 - **US customary units everywhere**: lb, °F, ft/in. VO₂ max stays in ml/kg/min. Convert at display time; the DB stays in WHOOP's native units.
 - **No AI-vendor names in the UI.** The chat button says "Get insights"; never "Ask Claude", "ChatGPT", etc. Vendor names are fine in code comments and this file.
 - **No build step, no framework.** `index.html` holds the dashboard (markup, CSS, JS in one file); larger features live in their own module next to it (`workout.js` + `workout.css`) and share the page's globals (`sb`, `$`, `WORKOUTS`, `WD`, `fmtDay`). Chart.js 4.5 (cdnjs) and supabase-js v2 UMD (jsdelivr) are the only runtime dependencies.
+- **Screen shell and morning routine.** `navigation.js` + `app.css` route Today / Train / Health / Trends without replacing their DOM or workout state. Keep legacy section hashes, browser history, chart resizing, and the direct `#app > #reportPrint` relationship. `morning.js` + `morning.css` provide generic starter content and register exercise fallbacks with `Workout`; personal check-ins go only in user-scoped session records. Load `workout.js`, then `morning.js`, then `navigation.js`. No routine or template is automatically saved or completed.
 - **Dark, modern, minimal.** CSS variables for theme; cards; Inter. Don't reintroduce dense "spreadsheet" layouts.
 - **Brand mark** is the heavy golden spiral in `icons/` (`mark.svg`, `mark-grid.svg`, PNG app icons). Orange `#EFA411` on black. Use it as-is; don't redraw it.
 - **Personal baselines, not population norms.** Every status, flag and target compares David to his own history.
@@ -81,12 +82,15 @@ Lives in `public` because that schema is already exposed through PostgREST (addi
 7. **Check on both viewports** — desktop and ~390 px wide. Tables must scroll inside their card, never widen the page.
 8. **Print matters.** `#reportPrint` is the printable health report; test with print media emulation after touching it.
 9. **Workout module tests.** `test/harness.html` runs `workout.js` against an in-memory stand-in for Supabase (`test/mock_sb.js`), so logging flows (partial completion, bulk completion with prior edits, undo, close/resume, offline retry, finish, history edit, plan edit) can be exercised without a database — serve the repo folder and drive it with Playwright. Keep it passing.
+10. **Navigation and morning checks.** Run `node test/morning.test.cjs` and `node --test test/navigation.test.cjs` for changes to the new modules. `test/preview_server.py` serves the actual dashboard with `test/dashboard-fixtures.js` and the mock database for visual checks. These fixtures must remain entirely synthetic; its preview route blocks outgoing API requests. Keep the no-WHOOP-data state usable for workouts and profile settings.
 
 ## Where things live
 
 ```
 index.html              the dashboard (config block near the top of <script>)
 workout.js, workout.css the workout planner & tracker module
+morning.js, morning.css generic Morning Movement routines and adjustable starter options
+navigation.js, app.css  screen navigation and shared visual design
 test/                   offline harness for the workout module
 manifest.webmanifest    PWA manifest
 icons/                  app icons + SVG marks

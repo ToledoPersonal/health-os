@@ -8,6 +8,38 @@ Personal WHOOP dashboard. Static page (GitHub Pages) reading from a private Supa
 
 Source for the sync function and schema lives in the Supabase project (`supabase/` folder in this repo).
 
+## App navigation
+
+The mobile app has four persistent navigation destinations: **Today**, **Train**, **Health**, and **Trends**. Desktop uses the same destinations in the header. Each screen shows only its own content. Health separates Vitals, Report, and Healthspan; Trends separates charts and training analysis. Teaching notes, longer reports, and secondary charts expand on demand. Existing section links still open the corresponding screen, and browser Back restores navigation.
+
+**Today → Morning Movement** contains three adjustable starter sessions: Recovery (about 12 minutes), Skill (about 20 minutes), and Strength (about 25–30 minutes). They share a breathing, circulation, and mobility foundation. The default is gentle Recovery; exercise variants, pulling equipment, and strength dose remain user choices. The linked LeoMoves materials are learning references, not a claim that each variation or dose reproduces his videos.
+
+Starting a morning session uses the existing workout tracker, preserving actual quantities, partial completion, history, and offline saves. It does not replace weekly templates. An open workout must be resumed or finished before another morning session starts. Without a suitable pulling setup, the row remains deferred and cannot receive bulk completion credit. Morning sessions and profile settings remain available when WHOOP data is missing.
+
+The shell lives in `app.css` and `navigation.js`; generic routine content lives in `morning.js` and `morning.css`. No database migration or additional runtime dependency is required.
+
+### Checking UI changes
+
+Run the dashboard syntax gate from `AGENTS.md`, then:
+
+```bash
+node --check navigation.js
+node --check morning.js
+node --check workout.js
+node test/morning.test.cjs
+node --test test/navigation.test.cjs
+```
+
+For a local preview using the current dashboard with entirely synthetic data:
+
+```bash
+python3 test/preview_server.py
+```
+
+Open `http://127.0.0.1:8765/test/mobile.html` for a 390-pixel layout, `/test/desktop.html` for 1280 pixels, or `/test/dashboard.html` for the full window. The preview swaps in a mock database and blocks outgoing API requests. `?empty=1` on the dashboard tests missing WHOOP data; `?offline=1` tests failed mock saves. Preview data is kept separate from the live app. The original workout-only harness remains at `/test/harness.html`.
+
+The preview's **Print layout** button builds the sample health report and applies the app's print-only styles for visual inspection. Reload to return to the app; native browser PDF pagination still needs a normal print/export check.
+
 ## Workout planner & tracker
 
 The **Workout** tab turns the app into a gym companion:
