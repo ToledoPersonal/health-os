@@ -1,6 +1,7 @@
 /* Synthetic fixtures for preview_server.py only. No user records or production writes.
    Load after mock_sb.js and before the dashboard's inline script.
-   ?empty=1 exercises the no-WHOOP-data state; ?offline=1 starts with failed mock saves. */
+   ?empty=1 exercises the no-WHOOP-data state; ?offline=1 starts with failed mock saves.
+   ?nutritionEmpty=1 clears sample nutrition; ?nutritionSetup=1 models a missing backend. */
 (() => {
   "use strict";
   if (!window.MOCK || !window.supabase) throw new Error("Preview requires the local Supabase mock.");
@@ -76,6 +77,47 @@
         prescription: item.modality === "duration" ? { duration_min: 3 } : { sets: 2, reps: 8, rest_s: 60 }, note: "Sample data" })),
     }];
   }
+  // Nutrition values are fabricated examples, never copied from reference screenshots.
+  // Keep this independent of WHOOP's cycle dates: a diary uses local calendar days.
+  const previewUser = "11111111-1111-4111-8111-111111111111";
+  const diaryDay = (offset = 0) => {
+    const day = new Date(); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + offset);
+    return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0")].join("-");
+  };
+  const sampleFood = (offset, patch = {}) => ({
+    id: crypto.randomUUID(), user_id: previewUser, day: diaryDay(offset), kind: "food", status: "logged",
+    meal: "breakfast", name: "Sample breakfast", portion: "1 bowl", calories: 420,
+    protein_g: 24, carbs_g: 58, fat_g: 10, water_oz: null,
+    created_at: end.toISOString(), updated_at: end.toISOString(), ...patch,
+  });
+  if (!Object.hasOwn(sampleTables, "public.nutrition_entries")) {
+    const foods = [-6, -5, -3, -2, -1].map((offset, index) => sampleFood(offset, {
+      name: "Sample daily log", portion: "Daily entries", calories: 1750 + index * 120,
+      protein_g: index === 4 ? null : 100 + index * 9, carbs_g: 180 + index * 13, fat_g: 62 + index * 4,
+    }));
+    foods.push(sampleFood(0));
+    foods.push(sampleFood(0, { meal: "lunch", name: "Sample grain bowl", portion: "1 bowl", calories: 610, protein_g: 32, carbs_g: 78, fat_g: 19 }));
+    foods.push(sampleFood(0, { meal: "snacks", name: "Sample fruit snack", portion: "1 serving", calories: 160, protein_g: 3, carbs_g: 27, fat_g: 5 }));
+    foods.push(sampleFood(0, { status: "planned", meal: "dinner", name: "Sample evening meal", portion: "1 plate", calories: 540, protein_g: 36, carbs_g: 55, fat_g: 18 }));
+    foods.push(sampleFood(1, { status: "planned", meal: "lunch", name: "Sample packed lunch", portion: "1 serving", calories: 490, protein_g: 28, carbs_g: 60, fat_g: 15 }));
+    const water = [-6, -5, -3, -1, 0].map((offset, index) => sampleFood(offset, {
+      kind: "water", meal: null, name: "Water", portion: "", calories: null, protein_g: null, carbs_g: null, fat_g: null, water_oz: 32 + index * 8,
+    }));
+    sampleTables["public.nutrition_entries"] = [...foods, ...water];
+  }
+  if (!Object.hasOwn(sampleTables, "public.nutrition_meals")) {
+    sampleTables["public.nutrition_meals"] = [
+      { id: "44444444-4444-4444-8444-444444444444", user_id: previewUser, name: "Sample breakfast bowl", portion: "1 bowl", calories: 420, protein_g: 24, carbs_g: 58, fat_g: 10, created_at: end.toISOString(), updated_at: end.toISOString() },
+      { id: "55555555-5555-4555-8555-555555555555", user_id: previewUser, name: "Sample lunch plate", portion: "1 plate", calories: 560, protein_g: 34, carbs_g: 64, fat_g: 17, created_at: end.toISOString(), updated_at: end.toISOString() },
+    ];
+  }
+  if (!Object.hasOwn(sampleTables, "public.nutrition_targets")) {
+    sampleTables["public.nutrition_targets"] = [{ user_id: previewUser, calories: 2300, protein_g: 150, carbs_g: 270, fat_g: 70, water_oz: 88, updated_at: end.toISOString() }];
+  }
+  if (params.has("nutritionEmpty")) {
+    for (const table of ["nutrition_entries", "nutrition_meals", "nutrition_targets"]) sampleTables["public." + table] = [];
+  }
+  window.MOCK.nutritionMissing = params.has("nutritionSetup");
   window.MOCK.fail = params.has("offline");
 
   // The SDK is absent and the response CSP uses connect-src 'none'. This extra

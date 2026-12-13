@@ -285,6 +285,7 @@ th:first-child,td:first-child{text-align:left}
 </style>
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="morning.css">
+<link rel="stylesheet" href="nutrition.css">
 </head>
 <body>
 <a class="skip-link" href="#screenTitle">Skip to content</a>
@@ -341,12 +342,8 @@ th:first-child,td:first-child{text-align:left}
     <div class="overview-shortcuts" data-page="overview" data-panel="today"><a href="#planning" data-route="planning"><span>Your plan<small>Goals and weekly priorities</small></span><span class="shortcut-chevron" aria-hidden="true"></span></a><a href="#morning" data-route="morning"><span>Morning Movement<small>Breathing, mobility, strength</small></span><span class="shortcut-chevron" aria-hidden="true"></span></a></div>
     <section class="card story" id="workout" data-page="fitness" data-panel="workout" hidden><div class="head"><h2>Workout</h2><span class="sub">Loading…</span></div></section>
 
-    <section class="card nutrition-space" id="nutrition" data-page="nutrition" data-panel="nutrition" hidden aria-labelledby="nutritionTitle">
-      <div class="nutrition-top"><span class="nutrition-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="8"/><path d="M3 4v7c0 3 4 3 4 0V4M5 4v24M27 4c-3 5-4 11 1 11M28 4v24"/></svg></span><span class="setup-status">Not set up</span></div>
-      <h2 id="nutritionTitle">Your everyday fuel.</h2>
-      <p>One place for food logging and nutrition goals. Tracking and targets are not connected yet.</p>
-      <div class="nutrition-scope" aria-label="Planned nutrition features"><span>Food diary</span><span>Daily targets</span><span>Meal planning</span></div>
-      <p class="nutrition-note">This space is ready for the next part of your setup.</p>
+    <section class="nutrition" id="nutrition" data-page="nutrition" data-panel="nutrition" hidden aria-label="Nutrition dashboard">
+      <p class="sub" role="status">Loading nutrition…</p>
     </section>
 
     <section class="card story report" id="report" data-page="overview" data-panel="report" hidden>
@@ -526,6 +523,7 @@ async function boot() {
   render();
   if (window.Workout) Workout.init();
   if (window.Morning) Morning.init();
+  if (window.Nutrition) Nutrition.init();
   if (window.HealthNav) HealthNav.refresh();
 }
 $("#range").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; [...$("#range").children].forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); range = +b.dataset.d; render(); });
@@ -1238,6 +1236,8 @@ function weeklyTable(rows) {
 </script>
 <script src="workout.js"></script>
 <script src="morning.js"></script>
+<script src="nutrition-data.js"></script>
+<script src="nutrition.js"></script>
 <script src="navigation.js"></script>
 </body>
 </html>
